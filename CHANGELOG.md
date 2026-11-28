@@ -65,6 +65,17 @@ verlangen ausdrücklich, dass jedes erwähnte, aber nicht gefahrene Skript
 ungeprüft erscheint. Eine Zahl ohne Namen genügt nicht. Re-Audit: feuert nicht
 (`advisory`).
 
+### Geändert — `OPS-006`, der Windows-Pfad und die Grenzen des Rats
+
+Das Pass-Kriterium zum Installationsrat nennt neben `.venv/bin/python` auch
+`.venv\Scripts\python.exe`. Neben dem empfohlenen Rat steht jetzt, was er
+voraussetzt: `uv pip install --python .venv` braucht `uv` und gilt nur im
+Wurzelverzeichnis des Repos. Gemessen endet er aus `scripts/` heraus mit Exit 2
+und `No virtual environment found for executable name .venv`, laut und ohne
+daneben zu installieren. Der Weg über `python -m pip` braucht pip in der venv,
+und `uv venv` legt keins an (`No module named pip`). Re-Audit: feuert nicht
+(`advisory`, das Kriterium wird genauer, nicht strenger).
+
 ## [v3.3.0] — 2026-11-24 — Erwähnt heisst nicht ausführbar
 
 Der Katalog bleibt bei 120 Checks. Neu ist ein Werkzeug, der cp1252-Sweep.
