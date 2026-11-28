@@ -76,6 +76,24 @@ daneben zu installieren. Der Weg über `python -m pip` braucht pip in der venv,
 und `uv venv` legt keins an (`No module named pip`). Re-Audit: feuert nicht
 (`advisory`, das Kriterium wird genauer, nicht strenger).
 
+### Behoben — die eigenen Werkzeuge halten `OPS-006` ein
+
+Sechs Stellen rieten zu einem `pip install` ohne Zielumgebung: bei fehlendem
+PyYAML `tools/eval_applicability.py`, `tools/validate_profile.py` und
+`tools/verify_inventory.py`, in der Harness `tools/gates/references.py`
+(`-r requirements-reference.txt`) und `tools/gates/toolchain.py`
+(`ruff==<Pin>`), dazu `audit-portfolio.sh` (`pip install yq`). Die Python-Stellen
+nutzen jetzt `install_hint()` aus `tools/path_utils.py`: Der Rat nennt das
+Python, das gerade läuft, einmal als `uv pip install --python <exe>` und einmal
+als `<exe> -m pip install` für Umgebungen mit pip. `audit-portfolio.sh` rät zu
+`uv tool install yq`, einer eigenen Werkzeug-Umgebung.
+
+`tests/test_install_hints.py` liest jede Zeichenkette, die ein Werkzeug unter
+`tools/`, `skills/` und in der Wurzel ausgeben kann, und die `echo`-Zeilen der
+Shell-Skripte. Zwei Stellen, die nur beschreiben, wie die Workflows
+installieren, stehen mit Grund auf einer Ausnahmeliste. Gegen den alten Stand
+nennt der Test genau die sechs Stellen.
+
 ## [v3.3.0] — 2026-11-24 — Erwähnt heisst nicht ausführbar
 
 Der Katalog bleibt bei 120 Checks. Neu ist ein Werkzeug, der cp1252-Sweep.

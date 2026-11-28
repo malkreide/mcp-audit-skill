@@ -77,6 +77,7 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from tools.harness import CheckFailed
+from tools.path_utils import install_hint
 
 DEFAULT_CI_WORKFLOW = ".github/workflows/lint.yml"
 DEFAULT_HOOKS_CONFIG = ".pre-commit-config.yaml"
@@ -275,7 +276,8 @@ def compare_binary(
             "nicht den Text mit dem laufenden Programm."
             f"{listing}\n"
             f"  Ist {pinned} schon installiert, steht sie hinter einer "
-            f"zweiten — sonst: pip install ruff=={pinned}"
+            f"zweiten — sonst in die Umgebung, deren ruff auf dem PATH liegt:\n"
+            f"    {install_hint(f'ruff=={pinned}')}"
         )
     return True, f"Ruff-Version OK ({running} auf dem PATH, wie gepinnt)."
 

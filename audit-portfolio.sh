@@ -73,7 +73,7 @@ TODAY=$(date +%Y-%m-%d)
 for cmd in yq git; do
   if ! command -v "$cmd" >/dev/null 2>&1; then
     echo "Error: '$cmd' not found in PATH." >&2
-    [[ "$cmd" == "yq" ]] && echo "  Install: brew install yq  (Go) — or: pip install yq  (Python, requires jq)" >&2
+    [[ "$cmd" == "yq" ]] && echo "  Install: brew install yq  (Go) — or: uv tool install yq  (Python, own tool environment, requires jq)" >&2
     exit 1
   fi
 done

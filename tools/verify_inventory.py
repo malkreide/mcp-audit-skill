@@ -262,9 +262,11 @@ def _load_portfolio(path: Path) -> dict[str, Any]:
     try:
         import yaml  # type: ignore[import-not-found]
     except ImportError:  # pragma: no cover
+        from tools.path_utils import install_hint
+
         sys.exit(
-            "PyYAML wird zum Lesen von portfolio.yaml gebraucht. "
-            "Installation: pip install pyyaml"
+            "PyYAML wird zum Lesen von portfolio.yaml gebraucht. Installation "
+            f"in das Python, das dieses Werkzeug ausfuehrt:\n  {install_hint('pyyaml')}"
         )
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     return data if isinstance(data, dict) else {}

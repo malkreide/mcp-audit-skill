@@ -17,6 +17,7 @@
 | `OPS-005`: Hinweis zu `PYTHONIOENCODING`, `amtsblatt-mcp` nicht mehr offen | Prosa, kein Kriterium | **feuert nicht** |
 | `OPS-005`: zwei neue Pass-Kriterien, ungeprüfte Skripte beim Namen im Bericht und kein `python3` für Skripte des Repos in Hooks | Ein strengeres Kriterium ist kein Fall a) bis e): Es korrigiert kein früheres «bestanden», es verlangt mehr. Bei `advisory` blockiert es ausserdem nicht | **feuert nicht** |
 | `OPS-005`: Pfadtrenner-Nachweis ausgeführt | Beleg zu einer bestehenden Aussage | **feuert nicht** |
+| Werkzeuge dieses Repos: Installationsrat mit Zielumgebung (`install_hint`) | Keine Katalog-Änderung, nur Werkzeugausgabe | **feuert nicht** |
 | `OPS-006`: Pass-Kriterium nennt `.venv\Scripts\python.exe`, der Rat nennt seine Voraussetzungen (`uv`, Wurzelverzeichnis, pip in der venv) | Kein Fall a) bis e): Ein Rat mit `.venv\Scripts\python.exe` galt schon vorher als «nennt die Zielumgebung», nur stand er nicht in der Liste. `advisory` | **feuert nicht** |
 
 ---

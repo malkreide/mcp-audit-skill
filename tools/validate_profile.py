@@ -256,9 +256,12 @@ def _load_profile(path: Path) -> dict[str, Any]:
     try:
         import yaml  # type: ignore[import-not-found]
     except ImportError:
+        from tools.path_utils import install_hint
+
         sys.exit(
-            "PyYAML is required to read .yaml profiles. "
-            "Install with: pip install pyyaml. Or pass a .json profile."
+            "PyYAML is required to read .yaml profiles. Or pass a .json "
+            f"profile. Install into the Python running this tool:\n"
+            f"  {install_hint('pyyaml')}"
         )
     data = yaml.safe_load(text)
     # Unwrap common shapes.
