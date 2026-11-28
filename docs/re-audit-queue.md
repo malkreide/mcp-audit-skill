@@ -22,6 +22,8 @@
 | `scripts/build-skill.sh` gestrichen | Keine Katalog-Änderung, nur der Bauweg dieses Repos | **feuert nicht** |
 | `tools/sweeps/fid006_sweep.py`: Ausgabe unter cp1252 | Keine Katalog-Änderung. Die Zahlen früherer Läufe bleiben gültig: Ein Lauf, der abbrach, lieferte keine Zahl, und ein Lauf, der durchlief, hatte keinen solchen Fund | **feuert nicht** |
 | `OPS-006`: Pass-Kriterium nennt `.venv\Scripts\python.exe`, der Rat nennt seine Voraussetzungen (`uv`, Wurzelverzeichnis, pip in der venv) | Kein Fall a) bis e): Ein Rat mit `.venv\Scripts\python.exe` galt schon vorher als «nennt die Zielumgebung», nur stand er nicht in der Liste. `advisory` | **feuert nicht** |
+| `IDENT-003` Modus 2: das Muster findet `jq --arg`, also den Versions-Sync in 41 Repos | Inhaltlich Fall **c)**: Ein «Inventar vollständig» war ohne diesen Schritt nicht gesucht. §5 gilt aber nur für `critical` und `high`, `IDENT-003` ist `medium` | **feuert nicht** |
+| `IDENT-003` Modus 1 ohne Heredoc, Modus 3 mit `.packages[]` statt `.packages[0]` | Beispielcode, kein Kriterium; das Kriterium «jeder `packages[*]`» stand schon da. `medium` | **feuert nicht** |
 
 ---
 

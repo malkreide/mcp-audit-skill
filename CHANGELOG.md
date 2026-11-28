@@ -65,6 +65,29 @@ verlangen ausdrücklich, dass jedes erwähnte, aber nicht gefahrene Skript
 ungeprüft erscheint. Eine Zahl ohne Namen genügt nicht. Re-Audit: feuert nicht
 (`advisory`).
 
+### Geändert — `IDENT-003`, drei Beispiele, die nicht taten, was der Text sagt
+
+**Modus 2 findet den Versions-Sync.** Das Muster kannte `jq '.`, also ein
+`jq`, dem der Filter direkt folgt. Das Portfolio setzt seine Version aber mit
+`jq --arg v "$VERSION" '…'`, und das blieb in 41 Repos unsichtbar, darunter
+`publish.yml` in `amtsblatt-mcp` (Stand 9fe4a6d, Zeile 93). Mit `jq .*--arg`
+sind es im Portfolio-Checkout vom 22.11. 103 Treffer statt 62.
+
+**Modus 3 fährt die Form, die jeden Eintrag setzt.** Das Beispiel stand auf
+`.packages[0].version`, also genau auf dem Fehler, den der Absatz darunter
+beschreibt. Jetzt hängt es einen zweiten Package-Eintrag an und setzt
+`.packages[].version`; mit `.packages[0]` an derselben Stelle behält die
+letzte Zeile die alte Version. Gefahren mit jq 1.8.2 gegen `server.json` aus
+`amtsblatt-mcp`.
+
+**Modus 1 ohne Heredoc.** Der `python - <<'EOF'`-Block verstiess gegen
+`SKILL.md` 0.3. An seiner Stelle steht `scripts/check_version_sync.py`, das
+42 von 45 Repos mitbringen, und für Repos ohne das Skript drei `grep`-Zeilen.
+
+`tests/test_ident_003_catalog_code.py` zieht den Block aus Modus 3 aus der
+Check-Datei und fährt ihn samt Gegenprobe; ohne `jq` überspringt er. Gegen
+den alten Katalog sind beide Tests rot. Re-Audit: feuert nicht (`medium`).
+
 ### Geändert — `OPS-006`, der Windows-Pfad und die Grenzen des Rats
 
 Das Pass-Kriterium zum Installationsrat nennt neben `.venv/bin/python` auch
