@@ -104,6 +104,16 @@ dieselben Daten liefert. `tests/test_fid006_sweep.py` fährt den Sweep unter
 `PYTHONIOENCODING=cp1252` gegen einen Fund mit dem Pfeil U+2192; gegen die alte
 Fassung ist er rot.
 
+### Geändert — README: `PYTHONUTF8=1` nur noch pro Sitzung
+
+Beide READMEs empfahlen, `PYTHONUTF8=1` dauerhaft im Benutzerprofil zu setzen.
+Die Einstellung erreicht dann jeden pre-commit-Hook und jedes Gate auf dem
+Gerät und verdeckt den cp1252-Abbruch, den `OPS-005` Modus 5 sucht: Gemessen
+endet ein Gate mit U+2192 in der Erfolgsmeldung bei umgeleiteter Ausgabe mit
+der Einstellung mit Exit 0, ohne sie mit `UnicodeEncodeError` und Exit 1. Jetzt
+steht dort, passend zu `SKILL.md` 0.1, das Setzen für die Audit-Sitzung, der
+Grund, und wie man eine früher dauerhaft gesetzte Variable wieder entfernt.
+
 ### Entfernt — `scripts/build-skill.sh`
 
 Ein Builder, ein Weg: `python tools/build_skill.py`. Die Shell-Hülle setzte nur
