@@ -15,6 +15,8 @@
 | `OPS-005` Modus 1: Pipes ohne `pipefail` werden in den Befehlszeilen gesucht, nicht in `run: \|` | Formal Fall **c)** bei einem `high`-Check: Die alte Suche fand im Portfolio keine einzige Pipe, ein «kein Befund» zum Kriterium `pipefail` war also nicht gesucht. `adoption: advisory` blockiert aber nicht, kein `production_ready: true` stützte sich darauf | **feuert nicht** |
 | `OPS-005` Modus 5: Testvorlage nach dem Piloten, liest `.claude/hooks/*.sh`; die Schleife liest dieselben Quellen | Fall **c)** im Kleinen: Ein Gate, das nur ein Hook aufruft, blieb unerwähnt. `advisory`, also wie oben | **feuert nicht** |
 | `OPS-005`: Hinweis zu `PYTHONIOENCODING`, `amtsblatt-mcp` nicht mehr offen | Prosa, kein Kriterium | **feuert nicht** |
+| `OPS-005`: zwei neue Pass-Kriterien, ungeprüfte Skripte beim Namen im Bericht und kein `python3` für Skripte des Repos in Hooks | Ein strengeres Kriterium ist kein Fall a) bis e): Es korrigiert kein früheres «bestanden», es verlangt mehr. Bei `advisory` blockiert es ausserdem nicht | **feuert nicht** |
+| `OPS-005`: Pfadtrenner-Nachweis ausgeführt | Beleg zu einer bestehenden Aussage | **feuert nicht** |
 
 ---
 

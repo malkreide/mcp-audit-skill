@@ -43,6 +43,28 @@ Skript als `UNGEPRUEFT` erscheint. Gegen den alten Katalog sind fünf dieser
 Tests rot. Re-Audit: feuert nicht, siehe
 [`docs/re-audit-queue.md`](docs/re-audit-queue.md).
 
+### Geändert — `OPS-005`, dritte Ausprägung der fremden Laufzeit und ein Kriterium für den Bericht
+
+**`python3` unter Windows.** Ein Hook oder eine Anleitung mit `python3
+scripts/…` läuft dort in einem fremden Python: Eine venv legt nur `python.exe`
+an, und `python3` landet auch bei aktivierter venv beim App-Alias aus dem
+Store. Gemessen auf Windows 11 mit einer venv auf Python 3.13.18 vorn im
+`PATH`, in Git Bash und PowerShell: `python3` startet Python 3.11.9 aus
+`WindowsApps`. Im Portfolio steht `python3` an sechs Stellen in vier Repos,
+fünfmal als pre-commit-`entry`. Dazu eine Suche in Modus 5, ein Pass-Kriterium
+und eine Zeile unter Common Failures.
+
+**Der Pfadtrenner-Fall ist ausgeführt.** `check_version_sync.py:129` aus
+`amtsblatt-mcp` in einer Wegwerf-Kopie: Unter Windows meldet es
+`src\amtsblatt_mcp\_version.py:1`, mit `.as_posix()` `src/amtsblatt_mcp/_version.py:1`.
+Der Klon blieb unverändert.
+
+**Ungeprüft steht beim Namen im Bericht.** Modus 5 und die Pass Criteria
+verlangen ausdrücklich, dass jedes erwähnte, aber nicht gefahrene Skript
+(`UNGEPRUEFT`, `NICHT_GEFAHREN`) im Audit-Bericht mit Pfad und Grund als
+ungeprüft erscheint. Eine Zahl ohne Namen genügt nicht. Re-Audit: feuert nicht
+(`advisory`).
+
 ## [v3.3.0] — 2026-11-24 — Erwähnt heisst nicht ausführbar
 
 Der Katalog bleibt bei 120 Checks. Neu ist ein Werkzeug, der cp1252-Sweep.
