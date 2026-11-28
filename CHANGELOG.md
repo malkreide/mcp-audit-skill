@@ -94,6 +94,16 @@ Shell-Skripte. Zwei Stellen, die nur beschreiben, wie die Workflows
 installieren, stehen mit Grund auf einer Ausnahmeliste. Gegen den alten Stand
 nennt der Test genau die sechs Stellen.
 
+### Behoben — `tools/sweeps/fid006_sweep.py` bricht unter cp1252 nicht mehr an eigenen Funden ab
+
+Der Sweep schrieb sein JSON mit `ensure_ascii=False`. Ein Feldname aus dem
+geprüften Quelltext mit einem Zeichen ausserhalb von cp1252 beendete den Lauf
+unter Windows mit umgeleiteter Ausgabe mit `UnicodeEncodeError`, am Fund und
+nicht an einem Fehler. Jetzt stehen solche Zeichen als `\u`-Escape im JSON, das
+dieselben Daten liefert. `tests/test_fid006_sweep.py` fährt den Sweep unter
+`PYTHONIOENCODING=cp1252` gegen einen Fund mit dem Pfeil U+2192; gegen die alte
+Fassung ist er rot.
+
 ## [v3.3.0] — 2026-11-24 — Erwähnt heisst nicht ausführbar
 
 Der Katalog bleibt bei 120 Checks. Neu ist ein Werkzeug, der cp1252-Sweep.
