@@ -226,8 +226,7 @@ The package is a *subtree* of this repository, not a rearranged one: `SKILL.md`,
 Build it yourself instead of downloading:
 
 ```bash
-bash scripts/build-skill.sh     # → ./mcp-audit.skill
-python tools/build_skill.py     # same, without bash (Windows)
+python tools/build_skill.py     # → ./mcp-audit.skill
 ```
 
 The build is bit-identical reproducible, and [`skill-manifest.txt`](./skill-manifest.txt) is the single source of truth for its contents. `audit/5` in the harness holds the committed archive against the sources on every push — a catalogue that grows while the archive does not is exactly the kind of silent incompleteness `OPS-004` is about.
@@ -483,7 +482,7 @@ python -m tools.harness           # 37 harness checks across four suites
 **If you touch anything the package contains** — a check, a template, `SKILL.md`, a tool — rebuild the archive in the same commit:
 
 ```bash
-bash scripts/build-skill.sh
+python tools/build_skill.py
 ```
 
 Gate 5 fails otherwise, and that is the point: the archive is a second place where the same content lives, and a second place that nothing enforces drifts. The failure message names the files that diverged.

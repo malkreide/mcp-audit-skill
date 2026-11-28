@@ -104,6 +104,17 @@ dieselben Daten liefert. `tests/test_fid006_sweep.py` fährt den Sweep unter
 `PYTHONIOENCODING=cp1252` gegen einen Fund mit dem Pfeil U+2192; gegen die alte
 Fassung ist er rot.
 
+### Entfernt — `scripts/build-skill.sh`
+
+Ein Builder, ein Weg: `python tools/build_skill.py`. Die Shell-Hülle setzte nur
+`PYTHONUTF8=1`, und das leistet `force_utf8_stdio()` in `build_skill.py`
+selbst; gemessen baut es unter `PYTHONIOENCODING=cp1252` mit umgeleiteter
+Ausgabe mit Exit 0 ein byte-gleiches Archiv. Nachgezogen sind die Meldung im
+Release-Workflow, je zwei Stellen in beiden READMEs, der Rat in Check 5
+(`tools/suites/mcp_audit/skill_archive.py`) samt seinem Test und der Docstring
+von `tools/build_skill.py`. `scripts/validate.sh` bleibt. Frühere Einträge in
+diesem CHANGELOG nennen das Skript weiter, weil es damals so hiess.
+
 ## [v3.3.0] — 2026-11-24 — Erwähnt heisst nicht ausführbar
 
 Der Katalog bleibt bei 120 Checks. Neu ist ein Werkzeug, der cp1252-Sweep.

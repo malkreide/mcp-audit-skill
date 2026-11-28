@@ -2,16 +2,15 @@
 """Baut `mcp-audit.skill` — das Archiv, das man bei Claude hochlädt.
 
     python tools/build_skill.py          # baut ./mcp-audit.skill
-    bash scripts/build-skill.sh          # dasselbe, mit Ausgabe fürs Auge
 
 Das Ergebnis ist ein ZIP mit einem einzigen Wurzelverzeichnis `mcp-audit/`,
 dessen Inhalt `skill-manifest.txt` bestimmt. Hochladen: claude.ai →
 Settings → Capabilities → Skills → «Upload skill».
 
 WARUM PYTHON UND NICHT `zip`. Die Testmatrix dieses Repos fährt
-`windows-latest`, und `zip` ist dort nicht vorhanden. `scripts/build-skill.sh`
-bleibt als Einstieg bestehen, ist aber — wie `scripts/validate.sh` — nur eine
-dünne Hülle um den Aufruf hier. Eine Implementierung, zwei Einstiege.
+`windows-latest`, und `zip` ist dort nicht vorhanden. Ein Builder, ein Weg: Die
+Shell-Hülle, die bis v3.3.0 daneben stand, ist gestrichen (CHANGELOG). Sie
+setzte nur `PYTHONUTF8=1`, und das leistet `force_utf8_stdio()` in `main()`.
 
 WARUM DER BUILD BIT-IDENTISCH REPRODUZIERBAR IST. Jeder Eintrag bekommt
 denselben Zeitstempel, dieselben Rechte und dieselbe Reihenfolge. Ohne das

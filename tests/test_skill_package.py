@@ -315,7 +315,7 @@ def test_ANKER_check5_wird_rot_wenn_eine_quelle_sich_aendert(tree):
     with pytest.raises(CheckFailed) as befund:
         skill_archive_is_current(tree)
     assert "weichen vom Archiv ab" in str(befund.value)
-    assert "build-skill.sh" in str(befund.value)
+    assert "python tools/build_skill.py" in str(befund.value)
 
 
 def test_ANKER_check5_wird_rot_wenn_eine_neue_datei_fehlt(tree):

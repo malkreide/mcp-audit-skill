@@ -226,8 +226,7 @@ Das Paket ist ein *Teilbaum* dieses Repositories, kein umgebautes: `SKILL.md`, a
 Selbst bauen statt herunterladen:
 
 ```bash
-bash scripts/build-skill.sh     # → ./mcp-audit.skill
-python tools/build_skill.py     # dasselbe, ohne bash (Windows)
+python tools/build_skill.py     # → ./mcp-audit.skill
 ```
 
 Der Build ist bit-identisch reproduzierbar, und [`skill-manifest.txt`](./skill-manifest.txt) ist die einzige Quelle der Wahrheit für den Inhalt. `audit/5` in der Harness hält das eingecheckte Archiv bei jedem Push gegen die Quellen — ein Katalog, der wächst, während das Archiv stehen bleibt, ist genau die stille Unvollständigkeit, um die es in `OPS-004` geht.
@@ -484,7 +483,7 @@ python -m tools.harness           # 37 Harness-Checks über vier Suiten
 **Wer etwas anfasst, das im Paket liegt** — einen Check, ein Template, `SKILL.md`, ein Werkzeug —, baut das Archiv im selben Commit neu:
 
 ```bash
-bash scripts/build-skill.sh
+python tools/build_skill.py
 ```
 
 Sonst wird Gate 5 rot, und genau dafür ist es da: Das Archiv ist eine zweite Stelle, an der derselbe Inhalt steht, und eine zweite Stelle, die nichts erzwingt, driftet. Die Meldung nennt die Dateien, die auseinandergelaufen sind.
