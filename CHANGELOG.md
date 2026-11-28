@@ -6,6 +6,43 @@ Versionierung: [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Geändert — `OPS-005`, Korrekturen aus dem cp1252-Pilot
+
+Der Pilot in `amtsblatt-mcp` (#102, #103) und die Audit-Läufe vom 21. bis 24.11.
+haben vier Stellen in `OPS-005` widerlegt oder überholt.
+
+**Modus 1 sucht Pipes in den Befehlen, nicht in der Zeile `run: |`.** Das
+Muster `grep -nE "^\s+run:.*\|"` traf im Portfolio-Checkout vom 22.11. 342
+Zeilen in 44 Repos, alle ein blankes `run: |`, und keine Pipe. Die neue Suche
+liest die Befehlszeilen der `run:`-Blöcke, auch mehrzeilige, und lässt `||`,
+ein `|` in `'…'` (jq, sed), in `"…"` ohne `$(` und in Heredocs aus. Sie fand
+106 Kandidaten in 43 Repos, 41 davon `curl … | tar` beim Herunterladen von
+`mcp-publisher`, darunter die Zeile in `amtsblatt-mcp` (`publish.yml`, Stand
+9fe4a6d), die #102 behoben hat. Sie läuft unter gawk und mawk.
+
+**Die Testvorlage aus Modus 5 ist die Fassung aus dem Piloten.** Sie liest
+zusätzlich `.claude/hooks/*.sh`, und die Imports stehen einzeln: Die alte
+Fassung war bei den Breiten 88, 100, 110 und 120 bereits formatgerecht,
+scheiterte aber an `ruff check` mit dem Regelsatz, den das Portfolio meist
+wählt (`E401`, `I001`). Die Schleife desselben Modus liest jetzt dieselben vier
+Quellen wie die Vorlage.
+
+**`PYTHONIOENCODING` wirkt nur bei umgeleiteter Ausgabe.** An der interaktiven
+Windows-Konsole übergeht Python die Variable, gemessen mit Python 3.13.18. Ein
+Lauf von Hand im Fenster misst deshalb auch mit gesetzter Variable nicht
+cp1252.
+
+**`amtsblatt-mcp` ist nicht mehr offen**, `check_version_sync.py` ist mit #103
+behoben.
+
+`tests/test_ops_005_catalog_code.py` fährt die Suche aus Modus 1 gegen ein
+Fixture mit jedem dieser Fälle, prüft die Vorlage bei allen vier Breiten und
+hält die Quellen von Schleife und Vorlage zusammen. Ein neuer Fall in
+`tests/test_ops_005_mode5_loop.py` verlangt, dass ein nur im Hook erwähntes
+Skript als `UNGEPRUEFT` erscheint. Gegen den alten Katalog sind fünf dieser
+Tests rot. Re-Audit: feuert nicht, siehe
+[`docs/re-audit-queue.md`](docs/re-audit-queue.md).
+
 ## [v3.3.0] — 2026-11-24 — Erwähnt heisst nicht ausführbar
 
 Der Katalog bleibt bei 120 Checks. Neu ist ein Werkzeug, der cp1252-Sweep.
