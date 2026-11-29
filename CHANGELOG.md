@@ -6,6 +6,17 @@ Versionierung: [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [v3.4.0] — 2026-11-29 — Gelesen ist nicht gelaufen
+
+Der Katalog bleibt bei 120 Checks, ohne neuen Check und ohne neues Werkzeug.
+Der cp1252-Pilot in `amtsblatt-mcp` hat Suchen und Beispiele aus `OPS-005`
+und `IDENT-003` gefahren, die bis dahin nur gelesen worden waren: Die
+Pipe-Suche aus Modus 1 traf keine einzige Pipe, das `jq`-Muster übersah den
+Versions-Sync in 41 Repos, und das Beispiel mit `.packages[0]` zeigte genau
+den Fehler, den der Absatz darunter beschreibt. Dazu halten die eigenen
+Werkzeuge `OPS-006` ein, und `scripts/build-skill.sh` ist gestrichen. §5
+löst kein Re-Audit aus, siehe [`docs/re-audit-queue.md`](docs/re-audit-queue.md).
+
 ### Behoben — `OPS-005`, die `python3`-Suche endete an einer fehlenden Datei
 
 Die Suche aus Modus 5 nannte fünf feste Dateien (`.pre-commit-config.yaml`,
@@ -4110,7 +4121,8 @@ v0.4.0) sind in diesem CHANGELOG dokumentiert, existieren aber nicht als
 separate Git-Tags — sie repräsentieren Iterationsstände während der
 initialen Skill-Entwicklung vor dem GitHub-Push.
 
-[Unreleased]: https://github.com/malkreide/mcp-audit-skill/compare/v3.3.0...HEAD
+[Unreleased]: https://github.com/malkreide/mcp-audit-skill/compare/v3.4.0...HEAD
+[v3.4.0]: https://github.com/malkreide/mcp-audit-skill/releases/tag/v3.4.0
 [v3.3.0]: https://github.com/malkreide/mcp-audit-skill/releases/tag/v3.3.0
 [v3.2.0]: https://github.com/malkreide/mcp-audit-skill/releases/tag/v3.2.0
 [v3.1.0]: https://github.com/malkreide/mcp-audit-skill/releases/tag/v3.1.0
