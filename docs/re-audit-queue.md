@@ -1,6 +1,6 @@
 # Re-Audit-Warteschlange
 
-**Stand:** 2026-11-28 · **Geprüft bis:** `[Unreleased]` (feuert nicht — Katalog nach dem cp1252-Pilot, `advisory` bzw. `medium`) · **Letztes geprüftes Release:** `v3.3.0` (feuert nicht — `OPS-005` Testvorlage und Schleife aus Modus 5, `advisory`) · **Jüngste offene Auslöser:** `v2.1.0`, dazu **§5e für 39 Server** (releaseunabhängig, siehe Nachtrag) · **Regel:** [`SKILL.md` §5](../SKILL.md#versionierung-des-check-katalogs)
+**Stand:** 2026-11-29 · **Geprüft bis:** `[Unreleased]` (feuert nicht — Katalog nach dem cp1252-Pilot, `advisory` bzw. `medium`) · **Letztes geprüftes Release:** `v3.3.0` (feuert nicht — `OPS-005` Testvorlage und Schleife aus Modus 5, `advisory`) · **Jüngste offene Auslöser:** `v2.1.0`, dazu **§5e für 39 Server** (releaseunabhängig, siehe Nachtrag) · **Regel:** [`SKILL.md` §5](../SKILL.md#versionierung-des-check-katalogs)
 
 ---
 
@@ -23,6 +23,7 @@
 | `tools/sweeps/fid006_sweep.py`: Ausgabe unter cp1252 | Keine Katalog-Änderung. Die Zahlen früherer Läufe bleiben gültig: Ein Lauf, der abbrach, lieferte keine Zahl, und ein Lauf, der durchlief, hatte keinen solchen Fund | **feuert nicht** |
 | `OPS-006`: Pass-Kriterium nennt `.venv\Scripts\python.exe`, der Rat nennt seine Voraussetzungen (`uv`, Wurzelverzeichnis, pip in der venv) | Kein Fall a) bis e): Ein Rat mit `.venv\Scripts\python.exe` galt schon vorher als «nennt die Zielumgebung», nur stand er nicht in der Liste. `advisory` | **feuert nicht** |
 | `IDENT-003` Modus 2: das Muster findet `jq --arg`, also den Versions-Sync in 41 Repos | Inhaltlich Fall **c)**: Ein «Inventar vollständig» war ohne diesen Schritt nicht gesucht. §5 gilt aber nur für `critical` und `high`, `IDENT-003` ist `medium` | **feuert nicht** |
+| `OPS-005` Modus 5: `python3`-Suche mit `git grep`, endet nicht mehr mit 2 an einer fehlenden Datei | Die alte Suche lieferte nur einen unlesbaren Exit-Code, die Trefferzeilen standen trotzdem in der Ausgabe; kein «bestanden» stützte sich auf den Code. `advisory` | **feuert nicht** |
 | `IDENT-003` Modus 1 ohne Heredoc, Modus 3 mit `.packages[]` statt `.packages[0]` | Beispielcode, kein Kriterium; das Kriterium «jeder `packages[*]`» stand schon da. `medium` | **feuert nicht** |
 
 ---

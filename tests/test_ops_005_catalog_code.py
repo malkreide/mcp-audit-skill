@@ -150,6 +150,54 @@ def test_die_testvorlage_ist_bei_jeder_portfolio_breite_formatgerecht(
     assert lauf.returncode == 0, lauf.stdout + lauf.stderr
 
 
+# Die python3-Suche aus Modus 5, in der Fassung bis 2026-11-29: feste Dateinamen.
+PYTHON3_ALT = (
+    'grep -nwE "python3" .pre-commit-config.yaml .claude/hooks/*.sh README*.md '
+    "CONTRIBUTING*.md CLAUDE.md 2>/dev/null\n"
+)
+
+# Ein Repo ohne .pre-commit-config.yaml, CONTRIBUTING*.md und CLAUDE.md, je
+# einmal ohne und einmal mit Treffer.
+OHNE_TREFFER = {"README.md": "python scripts/a.py\n", "pyproject.toml": "x = 1\n"}
+MIT_TREFFER = {**OHNE_TREFFER, ".claude/hooks/pre.sh": "python3 scripts/b.py\n"}
+
+
+def _python3_suche(tmp_path: Path, dateien: dict[str, str], suche: str) -> int:
+    git = shutil.which("git")
+    assert git, "git liegt nicht auf dem PATH — diese Prüfung kann nicht laufen"
+    repo = tmp_path / "ziel-mcp"
+    for name, inhalt in dateien.items():
+        ziel = repo / name
+        ziel.parent.mkdir(parents=True, exist_ok=True)
+        ziel.write_text(inhalt, encoding="utf-8", newline="\n")
+    for befehl in (["init", "-q"], ["add", "-A"]):
+        subprocess.run([git, *befehl], cwd=repo, check=True, capture_output=True)
+    skript = tmp_path / "python3.sh"
+    skript.write_text(suche, encoding="utf-8", newline="\n")
+    lauf = subprocess.run(
+        [brauchbare_bash(), skript.as_posix()],
+        cwd=repo,
+        capture_output=True,
+        timeout=60,
+    )
+    return lauf.returncode
+
+
+@pytest.mark.parametrize(("dateien", "soll"), [(OHNE_TREFFER, 1), (MIT_TREFFER, 0)])
+def test_die_python3_suche_endet_nicht_an_einer_fehlenden_datei(
+    tmp_path: Path, dateien: dict[str, str], soll: int
+):
+    suche = _block(5, "bash", "python3 unter Windows")
+    assert _python3_suche(tmp_path, dateien, suche) == soll
+
+
+@pytest.mark.parametrize("dateien", [OHNE_TREFFER, MIT_TREFFER])
+def test_die_alte_python3_suche_endete_mit_2(tmp_path: Path, dateien: dict[str, str]):
+    # Gegenprobe: Die frühere Fassung endet in beiden Fällen mit 2, auch beim
+    # Treffer. Ihr Exit-Code sagte in diesem Repo also nichts.
+    assert _python3_suche(tmp_path, dateien, PYTHON3_ALT) == 2
+
+
 def test_die_schleife_liest_die_quellen_der_testvorlage():
     vorlage = _block(5, "python", "test_gates_cp1252")
     quellen = re.search(r"QUELLEN = \[(.*?)\]", vorlage, re.S)

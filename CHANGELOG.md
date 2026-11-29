@@ -6,6 +6,19 @@ Versionierung: [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Behoben — `OPS-005`, die `python3`-Suche endete an einer fehlenden Datei
+
+Die Suche aus Modus 5 nannte fünf feste Dateien (`.pre-commit-config.yaml`,
+`.claude/hooks/*.sh`, `README*.md`, `CONTRIBUTING*.md`, `CLAUDE.md`). Fehlt eine
+davon, endet `grep` mit 2, und zwar auch bei einem Treffer; `2>/dev/null`
+verbarg nur die Meldung. Aufgefallen im Re-Test gegen `amtsblatt-mcp` bei
+9fe4a6d: Der Auditor konnte den ersten Lauf nicht als «kein Treffer» lesen und
+musste ihn wiederholen. Jetzt `git grep` mit Pfadangaben: 0 bei Treffer, 1 ohne,
+fehlende Dateien zählen nicht. Zwei neue Fälle in
+`tests/test_ops_005_catalog_code.py` fahren die Suche in einem Repo ohne drei der
+fünf Dateien, mit und ohne Treffer; die Gegenprobe hält fest, dass die alte
+Fassung dort beide Male mit 2 endete. Re-Audit: feuert nicht (`advisory`).
+
 ### Geändert — `OPS-005`, Korrekturen aus dem cp1252-Pilot
 
 Der Pilot in `amtsblatt-mcp` (#102, #103) und die Audit-Läufe vom 21. bis 24.11.
