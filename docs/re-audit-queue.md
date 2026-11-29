@@ -1,10 +1,10 @@
 # Re-Audit-Warteschlange
 
-**Stand:** 2026-11-29 · **Geprüft bis:** `[Unreleased]` (feuert nicht — Katalog nach dem cp1252-Pilot, `advisory` bzw. `medium`) · **Letztes geprüftes Release:** `v3.3.0` (feuert nicht — `OPS-005` Testvorlage und Schleife aus Modus 5, `advisory`) · **Jüngste offene Auslöser:** `v2.1.0`, dazu **§5e für 39 Server** (releaseunabhängig, siehe Nachtrag) · **Regel:** [`SKILL.md` §5](../SKILL.md#versionierung-des-check-katalogs)
+**Stand:** 2026-11-29 · **Letztes geprüftes Release:** `v3.4.0` (feuert nicht — Katalog nach dem cp1252-Pilot, `advisory` bzw. `medium`) · **Jüngste offene Auslöser:** `v2.1.0`, dazu **§5e für 39 Server** (releaseunabhängig, siehe Nachtrag) · **Regel:** [`SKILL.md` §5](../SKILL.md#versionierung-des-check-katalogs)
 
 ---
 
-## `[Unreleased]` — 2026-11-28 — Katalog nach dem cp1252-Pilot
+## `v3.4.0` — 2026-11-29 — Katalog nach dem cp1252-Pilot
 
 ### Was gefeuert hat
 
