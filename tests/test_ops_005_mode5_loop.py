@@ -127,6 +127,17 @@ def test_die_schleife_hinterlaesst_nichts_im_geprueften_repo(tmp_path: Path):
     assert _dateien(repo) == vorher
 
 
+def test_ein_nur_im_hook_erwaehntes_skript_ist_ungeprueft(tmp_path: Path):
+    # Die Testvorlage liest `.claude/hooks/*.sh`; die Schleife las es bis
+    # 2026-11-28 nicht, und ein Skript, das nur der Hook aufruft, fehlte.
+    repo = _repo(tmp_path, {PIN: STILL, SYNC: STILL}, [PIN, SYNC])
+    hook = repo / ".claude" / "hooks" / "session-start.sh"
+    hook.parent.mkdir(parents=True)
+    hook.write_text("python scripts/hook_gate.py\n", encoding="utf-8", newline="\n")
+    zeilen = [z for z in _fahre(repo).splitlines() if "scripts/hook_gate.py" in z]
+    assert zeilen == ["UNGEPRUEFT: scripts/hook_gate.py"], zeilen
+
+
 def test_ein_gate_das_es_nicht_gibt_ist_nicht_bestanden(tmp_path: Path):
     repo = _repo(tmp_path, {SYNC: STILL}, [PIN, SYNC])
     zeilen = [z for z in _fahre(repo).splitlines() if PIN in z]

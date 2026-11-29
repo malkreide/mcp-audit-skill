@@ -99,17 +99,19 @@ The 120 checks come from two curated best-practice documents plus five layers of
 | Operating system | Requirement |
 |---|---|
 | Linux / macOS | Python 3.11+, Bash, `git`, `yq` |
-| Windows (Git Bash) | Python 3.11+ with `PYTHONUTF8=1`, Git Bash, `git`, `yq` |
+| Windows (Git Bash) | Python 3.11+, `PYTHONUTF8=1` in the audit session, Git Bash, `git`, `yq` |
 
-**Windows users:** set the environment variable `PYTHONUTF8=1` in your profile (or per session), otherwise Python crashes when writing umlauts or emoji:
+**Windows users:** set `PYTHONUTF8=1` in the shell the audit runs in, for that session only, not permanently in your user profile. The skill's tools and the snippets from the checks expect UTF-8, otherwise Python crashes on umlauts or emoji once its output is redirected:
 
 ```powershell
-# PowerShell
-[Environment]::SetEnvironmentVariable("PYTHONUTF8", "1", "User")
+# PowerShell, this session only
+$env:PYTHONUTF8 = "1"
 
-# Git Bash
-echo 'export PYTHONUTF8=1' >> ~/.bashrc
+# Git Bash, this session only
+export PYTHONUTF8=1
 ```
+
+The setting is for the skill's tools, not for the gates of the repository under audit ([`SKILL.md`](SKILL.md) 0.1). Those gates are the subject of the audit and run the way that repository runs them. A profile-wide `PYTHONUTF8=1` reaches every pre-commit hook and every gate on the machine and hides exactly the failure [`OPS-005`](checks/OPS-005.md) mode 5 looks for: a gate that prints U+2192 in its success message ends with exit 0 under the setting and with `UnicodeEncodeError` and exit 1 without it, the way it does for everyone who has not set it. If an earlier version of this README had you set it permanently, remove it: in PowerShell `[Environment]::SetEnvironmentVariable("PYTHONUTF8", $null, "User")`, in Git Bash the `export PYTHONUTF8=1` line in `~/.bashrc`.
 
 Path helpers for the skill scripts live in [`tools/paths.sh`](tools/paths.sh) (Bash) and [`tools/path_utils.py`](tools/path_utils.py) (Python). They convert between `/c/Users/foo` (Git Bash) and `C:\Users\foo` (Windows-native, which the Read/Edit/Write tools need).
 
@@ -226,8 +228,7 @@ The package is a *subtree* of this repository, not a rearranged one: `SKILL.md`,
 Build it yourself instead of downloading:
 
 ```bash
-bash scripts/build-skill.sh     # → ./mcp-audit.skill
-python tools/build_skill.py     # same, without bash (Windows)
+python tools/build_skill.py     # → ./mcp-audit.skill
 ```
 
 The build is bit-identical reproducible, and [`skill-manifest.txt`](./skill-manifest.txt) is the single source of truth for its contents. `audit/5` in the harness holds the committed archive against the sources on every push — a catalogue that grows while the archive does not is exactly the kind of silent incompleteness `OPS-004` is about.
@@ -483,7 +484,7 @@ python -m tools.harness           # 37 harness checks across four suites
 **If you touch anything the package contains** — a check, a template, `SKILL.md`, a tool — rebuild the archive in the same commit:
 
 ```bash
-bash scripts/build-skill.sh
+python tools/build_skill.py
 ```
 
 Gate 5 fails otherwise, and that is the point: the archive is a second place where the same content lives, and a second place that nothing enforces drifts. The failure message names the files that diverged.

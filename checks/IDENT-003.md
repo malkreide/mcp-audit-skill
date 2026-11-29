@@ -28,29 +28,31 @@ Das gilt über `server.json` hinaus: überall dort, wo CI/CD einen committeten W
 
 ### Modus 1: code_review
 
+Das Werkzeug dafür bringt das Repo meist selbst mit: `scripts/check_version_sync.py` aus der Remediation unten, im Portfolio-Checkout vom 2026-11-22 in 42 von 45 Repos. Vorher lesen, ob es jeden Package-Eintrag vergleicht und nicht nur den ersten. Es läuft ohne Argumente und Netz und schreibt nichts:
+
 ```bash
-# Alle Versionsfelder im Manifest gegen pyproject.toml
-python - <<'EOF'
-import json, tomllib
-py = tomllib.load(open("pyproject.toml","rb"))["project"]["version"]
-d = json.load(open("server.json"))
-vals = [("version", d.get("version"))] + [
-    (f"packages[{i}].version", p.get("version")) for i, p in enumerate(d.get("packages", []))
-]
-for where, v in vals:
-    print(("OK  " if v == py else "!!  ") + f"{where} = {v!r} (pyproject {py!r})")
-EOF
+# Alle Versionsfelder im Manifest gegen pyproject.toml, mit dem Werkzeug des Repos
+python scripts/check_version_sync.py; echo "exit=$?"
+
+# Ohne das Skript: die Werte nebeneinander, von Hand vergleichen. Jeder
+# Package-Eintrag braucht eine eigene "version"-Zeile; die Zahl der Einträge
+# zeigt die dritte Suche.
+grep -m1 -E '^version\s*=' pyproject.toml
+grep -nE '"version"\s*:' server.json
+grep -cE '"identifier"\s*:' server.json
 ```
 
-Beide Ebenen prüfen: das Server-Objekt **und** jeden Package-Eintrag. Ein Bump nur an einer der beiden Stellen bleibt sonst unentdeckt — im Sweep der ursprüngliche Auslöser für den Check.
+Beide Ebenen prüfen: das Server-Objekt **und** jeden Package-Eintrag. Ein Bump nur an einer der beiden Stellen bleibt sonst unentdeckt — im Sweep der ursprüngliche Auslöser für den Check. Hier stand bis 2026-11-28 ein `python - <<'EOF'`-Block. Den verbietet `SKILL.md` 0.3, und er leistete nichts, was das Werkzeug des Repos nicht schon leistet.
 
 ### Modus 2: Inventar der überschriebenen Werte
 
 Über das Manifest hinaus: Welche Werte ersetzt die Pipeline?
 
 ```bash
-grep -rn "sed -i\|jq '\.\|yq -i\|::set-output\|GITHUB_REF_NAME" .github/workflows/
+grep -rnE "sed -i|jq '\.|jq .*--arg|yq -i|::set-output|GITHUB_REF_NAME" .github/workflows/
 ```
+
+`jq .*--arg` steht dabei, weil das Portfolio seine Version so setzt: `jq --arg v "$VERSION" '.version = $v | …'`. Das frühere Muster kannte nur `jq '.`, also ein `jq`, dem der Filter direkt folgt, und übersah den Sync-Schritt in 41 Repos, darunter `publish.yml` in `amtsblatt-mcp` (Stand 9fe4a6d, Zeile 93). Im Portfolio-Checkout vom 2026-11-22 sind es mit dem neuen Muster 103 Treffer statt 62.
 
 Jeder Treffer bezeichnet einen Wert, der im Repo steht, aber im Artefakt anders lautet. Für jeden davon gilt die Frage: Prüft irgendetwas die committete Fassung?
 
@@ -67,17 +69,18 @@ Der committete Wert ist geprüft. Der geschriebene nicht. Zwei Wege, das zu schl
 **b) Die Transformation selbst nachvollziehen.** Das `jq`/`sed`-Kommando aus dem Workflow lokal gegen einen Tag-Namen laufen lassen und das Ergebnis ansehen — nicht den Workflow lesen, sondern ausführen. Hier zeigt sich, ob es **jedes** Vorkommen erfasst:
 
 ```bash
-# Die Transformation aus publish.yml, mit einem Tag durchgespielt
+# Die Transformation aus publish.yml, mit einem Tag durchgespielt. Den jq-Filter
+# wörtlich aus dem Workflow übernehmen; hier steht die Form, die jeden Eintrag setzt.
+# Ein zweiter Package-Eintrag macht sichtbar, ob der Filter ihn erfasst.
 VERSION=1.2.3
-jq --arg v "$VERSION" '.version = $v | .packages[0].version = $v' server.json |
-  python3 -c "
-import json,sys,os
-d=json.load(sys.stdin); v=os.environ['VERSION']
-bad=[('version',d.get('version'))]+[(f'packages[{i}]',p.get('version')) for i,p in enumerate(d.get('packages',[]))]
-for w,x in bad: print(('OK  ' if x==v else '!!  ')+f'{w} = {x!r} (erwartet {v!r})')"
+jq '.packages += [.packages[0]]' server.json |
+  jq --arg v "$VERSION" '.version = $v | .packages[].version = $v' |
+  grep -nE '"version"\s*:'
 ```
 
-**Das ist keine erfundene Sorge.** Genau diese Zeile steht so in den Publish-Workflows des Portfolios — sie schreibt `.version` und `.packages[0].version`, also **nur den ersten** Package-Eintrag. Kriterium 2 dieses Checks verlangt für die committete Fassung ausdrücklich «**jeder** `packages[*]`». Die Pipeline, die diese Fassung ersetzt, erfüllt das nicht. Bei einem Server mit zwei Einträgen wäre der zweite im *publizierten* Manifest desynchronisiert — und kein Kriterium dieses Checks hätte es je gesehen, weil alle nur die Datei im Repo ansehen. Solange ein Server genau einen Eintrag führt, ist es folgenlos; das ist ein Zustand, keine Eigenschaft.
+Jede ausgegebene Zeile muss `1.2.3` tragen. Mit `.packages[0].version` an derselben Stelle behält die letzte Zeile die alte Version.
+
+**Das ist keine erfundene Sorge.** Die Form `.packages[0].version` stand so in den Publish-Workflows des Portfolios, im Checkout vom 2026-11-22 in 41 Repos. Sie schreibt `.version` und `.packages[0].version`, also **nur den ersten** Package-Eintrag. In `amtsblatt-mcp` ist sie mit [#102](https://github.com/malkreide/amtsblatt-mcp/pull/102) als Fehler behoben und durch `.packages[].version` ersetzt. Kriterium 2 dieses Checks verlangt für die committete Fassung ausdrücklich «**jeder** `packages[*]`». Die Pipeline, die diese Fassung ersetzt, erfüllt das nicht. Bei einem Server mit zwei Einträgen wäre der zweite im *publizierten* Manifest desynchronisiert — und kein Kriterium dieses Checks hätte es je gesehen, weil alle nur die Datei im Repo ansehen. Solange ein Server genau einen Eintrag führt, ist es folgenlos; das ist ein Zustand, keine Eigenschaft.
 
 Ist die publizierte Seite nicht erreichbar, ist das Ergebnis `todo`, nicht `pass` — ein Vergleich, der nicht stattgefunden hat, ist keine Bestätigung (`OPS-005`).
 

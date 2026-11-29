@@ -6,6 +6,161 @@ Versionierung: [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Behoben — `OPS-005`, die `python3`-Suche endete an einer fehlenden Datei
+
+Die Suche aus Modus 5 nannte fünf feste Dateien (`.pre-commit-config.yaml`,
+`.claude/hooks/*.sh`, `README*.md`, `CONTRIBUTING*.md`, `CLAUDE.md`). Fehlt eine
+davon, endet `grep` mit 2, und zwar auch bei einem Treffer; `2>/dev/null`
+verbarg nur die Meldung. Aufgefallen im Re-Test gegen `amtsblatt-mcp` bei
+9fe4a6d: Der Auditor konnte den ersten Lauf nicht als «kein Treffer» lesen und
+musste ihn wiederholen. Jetzt `git grep` mit Pfadangaben: 0 bei Treffer, 1 ohne,
+fehlende Dateien zählen nicht. Zwei neue Fälle in
+`tests/test_ops_005_catalog_code.py` fahren die Suche in einem Repo ohne drei der
+fünf Dateien, mit und ohne Treffer; die Gegenprobe hält fest, dass die alte
+Fassung dort beide Male mit 2 endete. Re-Audit: feuert nicht (`advisory`).
+
+### Geändert — `OPS-005`, Korrekturen aus dem cp1252-Pilot
+
+Der Pilot in `amtsblatt-mcp` (#102, #103) und die Audit-Läufe vom 21. bis 24.11.
+haben vier Stellen in `OPS-005` widerlegt oder überholt.
+
+**Modus 1 sucht Pipes in den Befehlen, nicht in der Zeile `run: |`.** Das
+Muster `grep -nE "^\s+run:.*\|"` traf im Portfolio-Checkout vom 22.11. 342
+Zeilen in 44 Repos, alle ein blankes `run: |`, und keine Pipe. Die neue Suche
+liest die Befehlszeilen der `run:`-Blöcke, auch mehrzeilige, und lässt `||`,
+ein `|` in `'…'` (jq, sed), in `"…"` ohne `$(` und in Heredocs aus. Sie fand
+106 Kandidaten in 43 Repos, 41 davon `curl … | tar` beim Herunterladen von
+`mcp-publisher`, darunter die Zeile in `amtsblatt-mcp` (`publish.yml`, Stand
+9fe4a6d), die #102 behoben hat. Sie läuft unter gawk und mawk.
+
+**Die Testvorlage aus Modus 5 ist die Fassung aus dem Piloten.** Sie liest
+zusätzlich `.claude/hooks/*.sh`, und die Imports stehen einzeln: Die alte
+Fassung war bei den Breiten 88, 100, 110 und 120 bereits formatgerecht,
+scheiterte aber an `ruff check` mit dem Regelsatz, den das Portfolio meist
+wählt (`E401`, `I001`). Die Schleife desselben Modus liest jetzt dieselben vier
+Quellen wie die Vorlage.
+
+**`PYTHONIOENCODING` wirkt nur bei umgeleiteter Ausgabe.** An der interaktiven
+Windows-Konsole übergeht Python die Variable, gemessen mit Python 3.13.18. Ein
+Lauf von Hand im Fenster misst deshalb auch mit gesetzter Variable nicht
+cp1252.
+
+**`amtsblatt-mcp` ist nicht mehr offen**, `check_version_sync.py` ist mit #103
+behoben.
+
+`tests/test_ops_005_catalog_code.py` fährt die Suche aus Modus 1 gegen ein
+Fixture mit jedem dieser Fälle, prüft die Vorlage bei allen vier Breiten und
+hält die Quellen von Schleife und Vorlage zusammen. Ein neuer Fall in
+`tests/test_ops_005_mode5_loop.py` verlangt, dass ein nur im Hook erwähntes
+Skript als `UNGEPRUEFT` erscheint. Gegen den alten Katalog sind fünf dieser
+Tests rot. Re-Audit: feuert nicht, siehe
+[`docs/re-audit-queue.md`](docs/re-audit-queue.md).
+
+### Geändert — `OPS-005`, dritte Ausprägung der fremden Laufzeit und ein Kriterium für den Bericht
+
+**`python3` unter Windows.** Ein Hook oder eine Anleitung mit `python3
+scripts/…` läuft dort in einem fremden Python: Eine venv legt nur `python.exe`
+an, und `python3` landet auch bei aktivierter venv beim App-Alias aus dem
+Store. Gemessen auf Windows 11 mit einer venv auf Python 3.13.18 vorn im
+`PATH`, in Git Bash und PowerShell: `python3` startet Python 3.11.9 aus
+`WindowsApps`. Im Portfolio steht `python3` an sechs Stellen in vier Repos,
+fünfmal als pre-commit-`entry`. Dazu eine Suche in Modus 5, ein Pass-Kriterium
+und eine Zeile unter Common Failures.
+
+**Der Pfadtrenner-Fall ist ausgeführt.** `check_version_sync.py:129` aus
+`amtsblatt-mcp` in einer Wegwerf-Kopie: Unter Windows meldet es
+`src\amtsblatt_mcp\_version.py:1`, mit `.as_posix()` `src/amtsblatt_mcp/_version.py:1`.
+Der Klon blieb unverändert.
+
+**Ungeprüft steht beim Namen im Bericht.** Modus 5 und die Pass Criteria
+verlangen ausdrücklich, dass jedes erwähnte, aber nicht gefahrene Skript
+(`UNGEPRUEFT`, `NICHT_GEFAHREN`) im Audit-Bericht mit Pfad und Grund als
+ungeprüft erscheint. Eine Zahl ohne Namen genügt nicht. Re-Audit: feuert nicht
+(`advisory`).
+
+### Geändert — `IDENT-003`, drei Beispiele, die nicht taten, was der Text sagt
+
+**Modus 2 findet den Versions-Sync.** Das Muster kannte `jq '.`, also ein
+`jq`, dem der Filter direkt folgt. Das Portfolio setzt seine Version aber mit
+`jq --arg v "$VERSION" '…'`, und das blieb in 41 Repos unsichtbar, darunter
+`publish.yml` in `amtsblatt-mcp` (Stand 9fe4a6d, Zeile 93). Mit `jq .*--arg`
+sind es im Portfolio-Checkout vom 22.11. 103 Treffer statt 62.
+
+**Modus 3 fährt die Form, die jeden Eintrag setzt.** Das Beispiel stand auf
+`.packages[0].version`, also genau auf dem Fehler, den der Absatz darunter
+beschreibt. Jetzt hängt es einen zweiten Package-Eintrag an und setzt
+`.packages[].version`; mit `.packages[0]` an derselben Stelle behält die
+letzte Zeile die alte Version. Gefahren mit jq 1.8.2 gegen `server.json` aus
+`amtsblatt-mcp`.
+
+**Modus 1 ohne Heredoc.** Der `python - <<'EOF'`-Block verstiess gegen
+`SKILL.md` 0.3. An seiner Stelle steht `scripts/check_version_sync.py`, das
+42 von 45 Repos mitbringen, und für Repos ohne das Skript drei `grep`-Zeilen.
+
+`tests/test_ident_003_catalog_code.py` zieht den Block aus Modus 3 aus der
+Check-Datei und fährt ihn samt Gegenprobe; ohne `jq` überspringt er. Gegen
+den alten Katalog sind beide Tests rot. Re-Audit: feuert nicht (`medium`).
+
+### Geändert — `OPS-006`, der Windows-Pfad und die Grenzen des Rats
+
+Das Pass-Kriterium zum Installationsrat nennt neben `.venv/bin/python` auch
+`.venv\Scripts\python.exe`. Neben dem empfohlenen Rat steht jetzt, was er
+voraussetzt: `uv pip install --python .venv` braucht `uv` und gilt nur im
+Wurzelverzeichnis des Repos. Gemessen endet er aus `scripts/` heraus mit Exit 2
+und `No virtual environment found for executable name .venv`, laut und ohne
+daneben zu installieren. Der Weg über `python -m pip` braucht pip in der venv,
+und `uv venv` legt keins an (`No module named pip`). Re-Audit: feuert nicht
+(`advisory`, das Kriterium wird genauer, nicht strenger).
+
+### Behoben — die eigenen Werkzeuge halten `OPS-006` ein
+
+Sechs Stellen rieten zu einem `pip install` ohne Zielumgebung: bei fehlendem
+PyYAML `tools/eval_applicability.py`, `tools/validate_profile.py` und
+`tools/verify_inventory.py`, in der Harness `tools/gates/references.py`
+(`-r requirements-reference.txt`) und `tools/gates/toolchain.py`
+(`ruff==<Pin>`), dazu `audit-portfolio.sh` (`pip install yq`). Die Python-Stellen
+nutzen jetzt `install_hint()` aus `tools/path_utils.py`: Der Rat nennt das
+Python, das gerade läuft, einmal als `uv pip install --python <exe>` und einmal
+als `<exe> -m pip install` für Umgebungen mit pip. `audit-portfolio.sh` rät zu
+`uv tool install yq`, einer eigenen Werkzeug-Umgebung.
+
+`tests/test_install_hints.py` liest jede Zeichenkette, die ein Werkzeug unter
+`tools/`, `skills/` und in der Wurzel ausgeben kann, und die `echo`-Zeilen der
+Shell-Skripte. Zwei Stellen, die nur beschreiben, wie die Workflows
+installieren, stehen mit Grund auf einer Ausnahmeliste. Gegen den alten Stand
+nennt der Test genau die sechs Stellen.
+
+### Behoben — `tools/sweeps/fid006_sweep.py` bricht unter cp1252 nicht mehr an eigenen Funden ab
+
+Der Sweep schrieb sein JSON mit `ensure_ascii=False`. Ein Feldname aus dem
+geprüften Quelltext mit einem Zeichen ausserhalb von cp1252 beendete den Lauf
+unter Windows mit umgeleiteter Ausgabe mit `UnicodeEncodeError`, am Fund und
+nicht an einem Fehler. Jetzt stehen solche Zeichen als `\u`-Escape im JSON, das
+dieselben Daten liefert. `tests/test_fid006_sweep.py` fährt den Sweep unter
+`PYTHONIOENCODING=cp1252` gegen einen Fund mit dem Pfeil U+2192; gegen die alte
+Fassung ist er rot.
+
+### Geändert — README: `PYTHONUTF8=1` nur noch pro Sitzung
+
+Beide READMEs empfahlen, `PYTHONUTF8=1` dauerhaft im Benutzerprofil zu setzen.
+Die Einstellung erreicht dann jeden pre-commit-Hook und jedes Gate auf dem
+Gerät und verdeckt den cp1252-Abbruch, den `OPS-005` Modus 5 sucht: Gemessen
+endet ein Gate mit U+2192 in der Erfolgsmeldung bei umgeleiteter Ausgabe mit
+der Einstellung mit Exit 0, ohne sie mit `UnicodeEncodeError` und Exit 1. Jetzt
+steht dort, passend zu `SKILL.md` 0.1, das Setzen für die Audit-Sitzung, der
+Grund, und wie man eine früher dauerhaft gesetzte Variable wieder entfernt.
+
+### Entfernt — `scripts/build-skill.sh`
+
+Ein Builder, ein Weg: `python tools/build_skill.py`. Die Shell-Hülle setzte nur
+`PYTHONUTF8=1`, und das leistet `force_utf8_stdio()` in `build_skill.py`
+selbst; gemessen baut es unter `PYTHONIOENCODING=cp1252` mit umgeleiteter
+Ausgabe mit Exit 0 ein byte-gleiches Archiv. Nachgezogen sind die Meldung im
+Release-Workflow, je zwei Stellen in beiden READMEs, der Rat in Check 5
+(`tools/suites/mcp_audit/skill_archive.py`) samt seinem Test und der Docstring
+von `tools/build_skill.py`. `scripts/validate.sh` bleibt. Frühere Einträge in
+diesem CHANGELOG nennen das Skript weiter, weil es damals so hiess.
+
 ## [v3.3.0] — 2026-11-24 — Erwähnt heisst nicht ausführbar
 
 Der Katalog bleibt bei 120 Checks. Neu ist ein Werkzeug, der cp1252-Sweep.

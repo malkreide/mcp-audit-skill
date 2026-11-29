@@ -68,7 +68,7 @@ jobs:
           python tools/build_skill.py
           if ! git diff --quiet -- mcp-audit.skill; then
             echo "::error::${RELEASE_TAG}: der Neubau weicht vom eingecheckten Archiv ab."
-            echo 'bash scripts/build-skill.sh ausfuehren, committen und neu taggen.'
+            echo 'python tools/build_skill.py ausfuehren, committen und neu taggen.'
             exit 1
           fi
           echo "Archiv ist reproduzierbar."

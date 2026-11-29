@@ -99,17 +99,19 @@ Die 120 Checks stammen aus zwei kuratierten Best-Practice-Dokumenten plus fünf 
 | Betriebssystem | Voraussetzung |
 |---|---|
 | Linux / macOS | Python 3.11+, Bash, `git`, `yq` |
-| Windows (Git Bash) | Python 3.11+ mit `PYTHONUTF8=1`, Git Bash, `git`, `yq` |
+| Windows (Git Bash) | Python 3.11+, `PYTHONUTF8=1` in der Audit-Sitzung, Git Bash, `git`, `yq` |
 
-**Windows-User:** Setze die Env-Var `PYTHONUTF8=1` in deinem Profil (oder pro Session), sonst crasht Python beim Schreiben von Umlauten/Emojis:
+**Windows-User:** Setze `PYTHONUTF8=1` in der Shell, in der das Audit läuft, nur für diese Sitzung und nicht dauerhaft im Benutzerprofil. Die Werkzeuge des Skills und die Snippets aus den Checks erwarten UTF-8, sonst bricht Python bei Umlauten oder Emojis ab, sobald die Ausgabe umgeleitet ist:
 
 ```powershell
-# PowerShell
-[Environment]::SetEnvironmentVariable("PYTHONUTF8", "1", "User")
+# PowerShell, nur diese Sitzung
+$env:PYTHONUTF8 = "1"
 
-# Git Bash
-echo 'export PYTHONUTF8=1' >> ~/.bashrc
+# Git Bash, nur diese Sitzung
+export PYTHONUTF8=1
 ```
+
+Die Einstellung gilt für die Werkzeuge des Skills, nicht für die Gates des geprüften Repos ([`SKILL.md`](SKILL.md) 0.1). Diese Gates sind Gegenstand des Audits und laufen so, wie das Repo sie aufruft. Ein `PYTHONUTF8=1` im Benutzerprofil erreicht jeden pre-commit-Hook und jedes Gate auf dem Gerät und verdeckt genau den Fehler, den [`OPS-005`](checks/OPS-005.md) Modus 5 sucht: Ein Gate, das in seiner Erfolgsmeldung U+2192 druckt, endet mit der Einstellung mit Exit 0, ohne sie mit `UnicodeEncodeError` und Exit 1, so wie bei allen, die sie nicht gesetzt haben. Wer sie nach einer früheren Fassung dieses README dauerhaft gesetzt hat, entfernt sie: in PowerShell mit `[Environment]::SetEnvironmentVariable("PYTHONUTF8", $null, "User")`, in Git Bash die Zeile `export PYTHONUTF8=1` in `~/.bashrc`.
 
 Pfad-Helpers für Skill-Scripts liegen unter [`tools/paths.sh`](tools/paths.sh) (Bash) und [`tools/path_utils.py`](tools/path_utils.py) (Python). Sie konvertieren zwischen `/c/Users/foo` (Git Bash) und `C:\Users\foo` (Windows-native, was die Read/Edit/Write-Tools brauchen).
 
@@ -226,8 +228,7 @@ Das Paket ist ein *Teilbaum* dieses Repositories, kein umgebautes: `SKILL.md`, a
 Selbst bauen statt herunterladen:
 
 ```bash
-bash scripts/build-skill.sh     # → ./mcp-audit.skill
-python tools/build_skill.py     # dasselbe, ohne bash (Windows)
+python tools/build_skill.py     # → ./mcp-audit.skill
 ```
 
 Der Build ist bit-identisch reproduzierbar, und [`skill-manifest.txt`](./skill-manifest.txt) ist die einzige Quelle der Wahrheit für den Inhalt. `audit/5` in der Harness hält das eingecheckte Archiv bei jedem Push gegen die Quellen — ein Katalog, der wächst, während das Archiv stehen bleibt, ist genau die stille Unvollständigkeit, um die es in `OPS-004` geht.
@@ -484,7 +485,7 @@ python -m tools.harness           # 37 Harness-Checks über vier Suiten
 **Wer etwas anfasst, das im Paket liegt** — einen Check, ein Template, `SKILL.md`, ein Werkzeug —, baut das Archiv im selben Commit neu:
 
 ```bash
-bash scripts/build-skill.sh
+python tools/build_skill.py
 ```
 
 Sonst wird Gate 5 rot, und genau dafür ist es da: Das Archiv ist eine zweite Stelle, an der derselbe Inhalt steht, und eine zweite Stelle, die nichts erzwingt, driftet. Die Meldung nennt die Dateien, die auseinandergelaufen sind.

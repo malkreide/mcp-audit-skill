@@ -293,7 +293,11 @@ def analyse(repo: Path) -> dict:
 
 def main() -> None:
     out = {r.name: analyse(r) for r in sorted(p for p in ROOT.iterdir() if p.is_dir())}
-    print(json.dumps(out, indent=1, ensure_ascii=False))
+    # ensure_ascii: Feldnamen und Bedingungen stammen aus fremdem Quelltext.
+    # Ein Zeichen ausserhalb von cp1252 brach den Lauf unter Windows mit
+    # umgeleiteter Ausgabe sonst an genau diesem Fund ab (OPS-005). Als
+    # \u-Escape bleibt das JSON gueltig und liest sich zu denselben Daten.
+    print(json.dumps(out, indent=1, ensure_ascii=True))
 
 
 if __name__ == "__main__":

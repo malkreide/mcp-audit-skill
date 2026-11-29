@@ -40,8 +40,7 @@ from tools.skill_package import (
 from ._suite import SUITE
 
 NACHZIEHEN = (
-    "  Nachziehen: `bash scripts/build-skill.sh` (oder "
-    "`python tools/build_skill.py`) und das Ergebnis mitcommitten."
+    "  Nachziehen: `python tools/build_skill.py` und das Ergebnis mitcommitten."
 )
 
 

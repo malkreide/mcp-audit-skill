@@ -30,6 +30,7 @@ import sys
 from pathlib import Path
 
 from tools.harness import CheckFailed, pycache_to_temp
+from tools.path_utils import install_hint
 
 
 def python_sources(
@@ -142,7 +143,7 @@ def python_imports(
                     f"{exc.name!r}.\n"
                     "  Ist es eine Abhaengigkeit der Vorlage, gehoert es "
                     "gepinnt nach requirements-reference.txt:\n"
-                    "    pip install -r requirements-reference.txt\n"
+                    f"    {install_hint('-r', 'requirements-reference.txt')}\n"
                     "  Ist es das nicht, importiert die Vorlage etwas, das "
                     "beim Kopieren nirgends existiert."
                 ) from exc

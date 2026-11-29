@@ -1,6 +1,30 @@
 # Re-Audit-Warteschlange
 
-**Stand:** 2026-11-24 · **Letztes geprüftes Release:** `v3.3.0` (feuert nicht — `OPS-005` Testvorlage und Schleife aus Modus 5, `advisory`) · **Jüngste offene Auslöser:** `v2.1.0`, dazu **§5e für 39 Server** (releaseunabhängig, siehe Nachtrag) · **Regel:** [`SKILL.md` §5](../SKILL.md#versionierung-des-check-katalogs)
+**Stand:** 2026-11-29 · **Geprüft bis:** `[Unreleased]` (feuert nicht — Katalog nach dem cp1252-Pilot, `advisory` bzw. `medium`) · **Letztes geprüftes Release:** `v3.3.0` (feuert nicht — `OPS-005` Testvorlage und Schleife aus Modus 5, `advisory`) · **Jüngste offene Auslöser:** `v2.1.0`, dazu **§5e für 39 Server** (releaseunabhängig, siehe Nachtrag) · **Regel:** [`SKILL.md` §5](../SKILL.md#versionierung-des-check-katalogs)
+
+---
+
+## `[Unreleased]` — 2026-11-28 — Katalog nach dem cp1252-Pilot
+
+### Was gefeuert hat
+
+**Nichts.** Je Änderung:
+
+| Änderung | §5-Prüfung | Ergebnis |
+|---|---|---|
+| `OPS-005` Modus 1: Pipes ohne `pipefail` werden in den Befehlszeilen gesucht, nicht in `run: \|` | Formal Fall **c)** bei einem `high`-Check: Die alte Suche fand im Portfolio keine einzige Pipe, ein «kein Befund» zum Kriterium `pipefail` war also nicht gesucht. `adoption: advisory` blockiert aber nicht, kein `production_ready: true` stützte sich darauf | **feuert nicht** |
+| `OPS-005` Modus 5: Testvorlage nach dem Piloten, liest `.claude/hooks/*.sh`; die Schleife liest dieselben Quellen | Fall **c)** im Kleinen: Ein Gate, das nur ein Hook aufruft, blieb unerwähnt. `advisory`, also wie oben | **feuert nicht** |
+| `OPS-005`: Hinweis zu `PYTHONIOENCODING`, `amtsblatt-mcp` nicht mehr offen | Prosa, kein Kriterium | **feuert nicht** |
+| `OPS-005`: zwei neue Pass-Kriterien, ungeprüfte Skripte beim Namen im Bericht und kein `python3` für Skripte des Repos in Hooks | Ein strengeres Kriterium ist kein Fall a) bis e): Es korrigiert kein früheres «bestanden», es verlangt mehr. Bei `advisory` blockiert es ausserdem nicht | **feuert nicht** |
+| `OPS-005`: Pfadtrenner-Nachweis ausgeführt | Beleg zu einer bestehenden Aussage | **feuert nicht** |
+| Werkzeuge dieses Repos: Installationsrat mit Zielumgebung (`install_hint`) | Keine Katalog-Änderung, nur Werkzeugausgabe | **feuert nicht** |
+| README: `PYTHONUTF8=1` nur pro Sitzung | Keine Katalog-Änderung. Ein Audit, das unter einer dauerhaft gesetzten Variable lief, hat seine Gates trotzdem unter cp1252 gemessen, weil Modus 5 `PYTHONUTF8=0` setzt | **feuert nicht** |
+| `scripts/build-skill.sh` gestrichen | Keine Katalog-Änderung, nur der Bauweg dieses Repos | **feuert nicht** |
+| `tools/sweeps/fid006_sweep.py`: Ausgabe unter cp1252 | Keine Katalog-Änderung. Die Zahlen früherer Läufe bleiben gültig: Ein Lauf, der abbrach, lieferte keine Zahl, und ein Lauf, der durchlief, hatte keinen solchen Fund | **feuert nicht** |
+| `OPS-006`: Pass-Kriterium nennt `.venv\Scripts\python.exe`, der Rat nennt seine Voraussetzungen (`uv`, Wurzelverzeichnis, pip in der venv) | Kein Fall a) bis e): Ein Rat mit `.venv\Scripts\python.exe` galt schon vorher als «nennt die Zielumgebung», nur stand er nicht in der Liste. `advisory` | **feuert nicht** |
+| `IDENT-003` Modus 2: das Muster findet `jq --arg`, also den Versions-Sync in 41 Repos | Inhaltlich Fall **c)**: Ein «Inventar vollständig» war ohne diesen Schritt nicht gesucht. §5 gilt aber nur für `critical` und `high`, `IDENT-003` ist `medium` | **feuert nicht** |
+| `OPS-005` Modus 5: `python3`-Suche mit `git grep`, endet nicht mehr mit 2 an einer fehlenden Datei | Die alte Suche lieferte nur einen unlesbaren Exit-Code, die Trefferzeilen standen trotzdem in der Ausgabe; kein «bestanden» stützte sich auf den Code. `advisory` | **feuert nicht** |
+| `IDENT-003` Modus 1 ohne Heredoc, Modus 3 mit `.packages[]` statt `.packages[0]` | Beispielcode, kein Kriterium; das Kriterium «jeder `packages[*]`» stand schon da. `medium` | **feuert nicht** |
 
 ---
 

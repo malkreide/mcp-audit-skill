@@ -61,6 +61,29 @@ def force_utf8_stdio() -> None:
 
 
 # ---------------------------------------------------------------------------
+# Installationsrat
+# ---------------------------------------------------------------------------
+
+
+def install_hint(*args: str) -> str:
+    """Ein Installationsrat, der die Zielumgebung nennt (`OPS-006`).
+
+    Ein blankes `pip install` landet ohne aktive venv im System-Python und
+    verstellt dort das Werkzeug anderer Repos. Fehlt einem Werkzeug ein Paket,
+    fehlt es dem Python, das gerade laeuft; also nennt der Rat genau dieses.
+
+    Zwei Zeilen, weil jede eine Voraussetzung hat: Die erste braucht `uv`, die
+    zweite pip in der Umgebung, und `uv venv` legt keins an.
+    """
+    ziel = sys.executable or "python"
+    if " " in ziel:
+        ziel = f'"{ziel}"'
+    was = " ".join(args)
+    mit_uv = f"uv pip install --python {ziel} {was}"
+    return f"{mit_uv}\n  ohne uv: {ziel} -m pip install {was}"
+
+
+# ---------------------------------------------------------------------------
 # Path normalisation
 # ---------------------------------------------------------------------------
 
