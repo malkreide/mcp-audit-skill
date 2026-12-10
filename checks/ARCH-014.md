@@ -22,6 +22,8 @@ Fast jeder Server im Portfolio wiederholt fehlgeschlagene Requests, und bis auf 
 
 **Wie lange — und wogegen das Budget bemessen wird.** Vier Versuche à 60 s Timeout plus Backoff sind rund 254 s. Der MCP-Client hat sein eigenes Timeout, oft deutlich darunter. Ist das Retry-Budget grösser, gibt der Client zuerst auf — und die Arbeit läuft weiter, ohne dass sie noch jemand entgegennimmt. Das ist der schlechteste aller Fälle: volle Last auf die Quelle für ein Ergebnis, das ins Leere geht. **Das Gesamtbudget gehört unter das Client-Timeout**, und ein Budget in Sekunden ist die belastbarere Grenze als eine Anzahl Versuche, weil es nicht mit dem Timeout mitwächst.
 
+**Wie weit darunter, hängt am Client.** Die engste bisher gemessene Frist hat `mcpfs`, das MCP-Server als Dateisystem einhängt: 5 s je Tool-Aufruf (gemessen 2026-12-10, Portfolio-Lauf über 42 Server). Die Upstream-Timeouts des Portfolios standen am selben Tag bei 10 bis 120 s. Welche Frist für einen Server gilt, nennt der Auditor im Finding mit dem Client, gegen den er bemisst; eine Zahl ohne Client ist keine Grenze. Diese Angabe ist Prosa und kein neues Kriterium: Das Pass-Kriterium unten verlangte die Grenze schon.
+
 **Retries stapeln sich multiplikativ.** Transport-Retries (`httpx.HTTPTransport(retries=…)`), eine eigene Schleife darüber und ein wiederholender Aufrufer ergeben nicht 4 + 4 + 4, sondern 4 × 4 × 4. Wiederholt werden darf auf genau einer Ebene; die anderen müssen nachweislich auf null stehen.
 
 **Nach der Erschöpfung.** Ein veralteter Cache-Eintrag ist meist besser als ein Fehler — aber nur, wenn das Tool-Result seine Herkunft und sein Alter benennt. Stillschweigend alte Zahlen auszuliefern ist die Datentreue-Verletzung, gegen die `FID-003` steht.

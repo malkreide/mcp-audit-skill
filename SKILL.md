@@ -78,6 +78,7 @@ Inline-`python3 << 'PYEOF'`-Blöcke crashen auf Windows Git Bash regelmässig du
 | Catalog vs. Manifest validieren | `python tools/parse_catalog.py --format manifest-check` |
 | Portfolio-Inventar gegen die Checkouts prüfen | `python tools/verify_inventory.py --portfolio portfolio.yaml` |
 | `applies_when` evaluieren | `python tools/eval_applicability.py catalog profile.yaml` |
+| Fehlerflag am echten Client messen (`OBS-001` Modus 3) | `python tools/probe_error_flag.py --tool <name> --args '<json>' --expect error\|result -- <startbefehl>` |
 | Zwei Applicability-Auswertungen vergleichen | `python tools/eval_applicability.py diff <alt> <neu> --labels alt,neu` |
 | Verification-Results aggregieren | `python tools/aggregate_results.py aggregate results.json --checks-dir checks/ --out summary.json` |
 | Gegen den Vorlauf vergleichen (Katalog-Epoche) | `python tools/aggregate_results.py aggregate ... --previous audits/<vorlauf>/` |
@@ -427,6 +428,32 @@ Der dritte ist der Grund für den eigenen Wert. Fiele er mit dem zweiten zusamme
 **Verengen statt löschen.** Ein Check, dessen Gegenstand verschwunden ist, wird nicht entfernt und nicht umbenannt — er bekommt `spec_baseline: 2025-11-25` und **nennt in seinem Kopf den Nachfolger**. Löschen würde die Frage mit dem Check verschwinden lassen; ohne Nachfolgerangabe wäre nicht auffindbar, wo sie jetzt gestellt wird. Die fünf verengten Checks sind `SCALE-002`, `SCALE-003`, `SCALE-007`, `SDK-004` und `SEC-009`.
 
 **Eselsbrücke:** *«`adoption` sagt, ob schon geurteilt wird. `spec_baseline` sagt, ob noch das Richtige gemessen wird.»*
+
+### 2.8 Client-Linse: Was ein Client sieht, der nur das Flag liest
+
+Ein Check misst den Server so, wie der Auditor ihn liest. Ein Client misst ihn so, wie er ankommt. Meistens ist das dasselbe; beim Fehlerflag nicht.
+
+**Der Befund (2026-12-10).** Alle 42 aktiven Server des Portfolios wurden aus PyPI gestartet und über einen echten Client gegen die Anforderungen von `mcpfs` gehalten. `mcpfs` hängt MCP-Server als Dateisystem ein und macht jedes Tool zu einem Shell-Skript; der Exit-Code ist nur dann ≠ 0, wenn `isError` gesetzt ist. Acht Server meldeten Upstream-Fehler im Text und mit `isError: false`. Für ein Skript war jeder dieser Fehler ein Erfolg, für das Modell ein Text, den es erst deuten muss.
+
+**Warum der Katalog das nicht fand.** `OBS-001` lehrte bis v3.4.0 als Pass-Pattern, einen Fehler als Dict `{"isError": True, ...}` zurückzugeben. Unter `MCPServer` (SDK 2.x) ist das ein gewöhnliches Ergebnis: Der Schlüssel heisst nur so wie das Flag. Modus 1 (code_review) kann den Unterschied nicht sehen, weil er liest, was der Handler zurückgibt, und nicht, was beim Client ankommt. Die Korrektur steht in `OBS-001`: `raise ToolError(...)` als Pass-Pattern, und **Modus 3 über einen echten Client ist Pflicht**, mit `tools/probe_error_flag.py` und zwei Messungen je Server — provozierter Fehler mit `isError: true`, leere Suche mit `isError: false`.
+
+**Eine Annahme, die die Gegenprobe widerlegt hat.** Die erste Fassung dieses Abschnitts behauptete, eine ungefangene Ausnahme verliere unter SDK 2.x ihre Meldung. Die Tests des Werkzeugs zeigten das Gegenteil: `ToolError` und ungefangene Ausnahme kommen gleich an, mit Flag und mit `Error executing tool <name>: <Meldung>`. Das Werkzeug urteilt deshalb nur am Flag. Gemessen auf SDK 2.0.0; 1.x ist nicht gemessen.
+
+**Die übrigen Lücken desselben Laufs** liegen auf bestehenden Checks (§2.5, erste und zweite Frage):
+
+| Befund im Portfolio | Check | Was der Auditor am Client liest |
+|---|---|---|
+| 18 Server geben `str` zurück; beim Client kommt `{"result": "..."}` an | `SDK-002` | `structuredContent`, nicht die Signatur |
+| 19 Server ohne `total`/`truncated` | `FID-003`, `FID-006` | Kürzung als Feld, nicht als Prosa |
+| 21 Server ohne Resources | `ARCH-008` | statische Kataloge zählen |
+| Ein einzelnes `params`-Modell erzwingt verschachteltes JSON (33 von 42) | `ARCH-001`, `ARCH-002` | flache Argumente, wo ein Shell-Client sie tippt; kein eigener Check, weil kein Verhalten falsch ist, nur eines unbequem |
+| sdist von `swiss-snb-mcp` 0.5.0 nicht installierbar, Wheel schon | `IDENT-007` | **beide** Artefakte in leerer Umgebung installieren |
+
+**Die Laufzeit bekommt bewusst keinen eigenen Check.** `mcpfs` bricht einen Tool-Aufruf nach 5 s ab, die Upstream-Timeouts im Portfolio stehen bei 10 bis 120 s. Die Frage danach stellt `ARCH-014` schon («das Gesamtbudget gehört unter das Client-Timeout»), aber nur für Server mit Wiederholungspfad; dort steht jetzt die 5-s-Frist als engster gemessener Wert. Für Server ohne Wiederholung bleibt die Lücke offen, und zwar absichtlich: Die normale Latenz wurde nicht gemessen, und ein Check, der eine Frist verlangt, deren Einhaltung niemand kennt, erzeugt Fehlalarme statt Befunde. Erst messen, dann nach §2.3 als `advisory` vorschlagen.
+
+**Nicht gemessen** hat der Lauf die normale Latenz der Server und den `mcpfs`-Mount selbst.
+
+**Eselsbrücke:** *«Code-Review liest das Rezept, der Client isst die Suppe. Ob sie versalzen ist, merkt nur der zweite.»*
 
 ---
 
