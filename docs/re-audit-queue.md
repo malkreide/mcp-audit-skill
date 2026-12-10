@@ -1,6 +1,54 @@
 # Re-Audit-Warteschlange
 
-**Stand:** 2026-11-29 · **Letztes geprüftes Release:** `v3.4.0` (feuert nicht — Katalog nach dem cp1252-Pilot, `advisory` bzw. `medium`) · **Jüngste offene Auslöser:** `v2.1.0`, dazu **§5e für 39 Server** (releaseunabhängig, siehe Nachtrag) · **Regel:** [`SKILL.md` §5](../SKILL.md#versionierung-des-check-katalogs)
+**Stand:** 2026-12-10 · **Letztes geprüftes Release:** `v3.4.0`; dazu `[Unreleased]` (feuert — `OBS-001`, Fall c) · **Jüngste offene Auslöser:** `[Unreleased]` `OBS-001`, `v2.1.0`, dazu **§5e für 39 Server** (releaseunabhängig, siehe Nachtrag) · **Regel:** [`SKILL.md` §5](../SKILL.md#versionierung-des-check-katalogs)
+
+---
+
+## `[Unreleased]` — 2026-12-10 — `OBS-001`, das Flag statt des Texts
+
+### Was gefeuert hat
+
+| Änderung | §5-Prüfung | Ergebnis |
+|---|---|---|
+| `OBS-001` Pass-Pattern: `raise ToolError` statt eines zurückgegebenen Dicts mit `isError` | Fall **c)** bei einem `high`-Check, `enforced`: Das alte Pattern lehrte eine Form, die das Flag nicht setzt. Ein `pass` danach belegt nichts | **feuert** |
+| `OBS-001` Modus 3 Pflicht, zwei Messungen über einen echten Client | Fall **c)**: Ein `pass` nur aus Modus 1 war blind für das Flag | **feuert** (derselbe Auslöser) |
+| `OBS-001` Fail-Pattern: ungefangene Ausnahme kommt mit Flag an | Das alte Fail-Pattern konnte ein `fail` vergeben, wo heute keines entsteht. Gegenrichtung, macht höchstens ein altes Finding gegenstandslos | **feuert nicht** |
+| `ARCH-014`: 5-s-Frist von `mcpfs` als Prosa | Kein Kriterium geändert | **feuert nicht** |
+| `tools/probe_error_flag.py`, SKILL.md §2.8 | Werkzeug und Doku, kein Check | **feuert nicht** |
+
+### Wen es trifft
+
+`OBS-001` gilt `always`. Betroffen ist also **jeder Server, dessen letztes
+Audit `OBS-001` mit `pass` führt**, wenn dieses `pass` nicht aus einem Lauf
+über einen Client stammt. Welche Audits das sind, ist **nicht erhoben**: Die
+Findings liegen in den Server-Repos, nicht hier.
+
+Gemessen ist dagegen, wer heute am Flag scheitert. Der Lauf vom 2026-12-10
+startete die 42 aktiven Server aus PyPI und provozierte je einen Fehler. Acht
+meldeten ihn mit `isError: false`. Sie gehen zuerst:
+
+| Server | Fix | neueste Version auf PyPI (Upload) |
+|---|---|---|
+| `amtsblatt-mcp` | PR #105, gemergt 2026-12-10 | 0.23.0 (2026-09-27) |
+| `eth-library-mcp` | schon auf `main` (0.4.1) | 0.4.0 (2026-09-19) |
+| `news-monitor-mcp` | PR #98, gemergt 2026-12-10 | 0.4.0 (2026-09-27) |
+| `register-mcp` | PR #129, gemergt 2026-12-10 | 0.7.0 (2026-09-27) |
+| `srgssr-mcp` | PR #140, gemergt 2026-12-10 | 2.1.0 (2026-09-20) |
+| `swiss-culture-mcp` | PR #88, gemergt 2026-12-10 | 1.2.0 (2026-09-19) |
+| `swiss-statistics-mcp` | PR #84, gemergt 2026-12-10 | 0.9.0 (2026-11-13) |
+| `swiss-transport-mcp` | PR #83, gemergt 2026-12-10 | 0.5.0 (2026-09-26) |
+
+Bei allen acht liegt der letzte Upload vor dem Fix: Kein veröffentlichtes
+Paket trägt ihn. Modus 3 misst das veröffentlichte Paket. Ein gemergter Fix besteht erst nach
+dem Release.
+
+### Herkunft der Zahlen
+
+42 Server und die acht Namen: Portfolio-Lauf vom 2026-12-10 über einen
+`ClientSession` gegen die PyPI-Pakete, je ein provozierter Upstream-Fehler.
+PR-Stände: GitHub-API, PyPI-Stände: `pypi.org/pypi/<dist>/json`, beide am selben Tag abgefragt. Nicht erhoben: die normale
+Latenz, der `mcpfs`-Mount selbst, und für die übrigen 34 Server, ob jeder
+provozierte Fehler ein Upstream-Fehler war oder ein Validierungsfehler.
 
 ---
 

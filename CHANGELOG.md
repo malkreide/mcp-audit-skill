@@ -6,6 +6,76 @@ Versionierung: [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+Der Katalog bleibt bei 120 Checks. Neu ist ein Werkzeug, und `OBS-001` ist
+korrigiert: Sein Pass-Pattern setzte das Fehlerflag nicht. Gefunden hat das
+kein Audit, sondern ein Client, der nur das Flag liest (`mcpfs`). §5 feuert,
+Fall c), siehe [`docs/re-audit-queue.md`](docs/re-audit-queue.md).
+
+### Behoben — `OBS-001`, Pass- und Fail-Pattern waren beide falsch
+
+**Das Pass-Pattern setzte das Flag nicht.** Modus 1 lehrte, einen
+Ausführungsfehler als Dict `{"isError": True, "content": [...]}` zurückzugeben.
+Unter `MCPServer` (SDK 2.x) kommt das als gewöhnliches Ergebnis an, mit
+`isError: false`. Gemessen am 2026-12-10 mit einem echten Client an den 42
+aktiven Servern des Portfolios, aus PyPI gestartet: Acht meldeten Upstream-Fehler
+nur im Text (`amtsblatt`, `eth-library`, `news-monitor`, `register`, `srgssr`,
+`swiss-culture`, `swiss-statistics`, `swiss-transport`). Das neue Pass-Pattern
+wirft `ToolError`.
+
+**Das Fail-Pattern beschrieb altes Verhalten.** Eine ungefangene Ausnahme wird
+nicht zum JSON-RPC-Error, sondern zum Ergebnis mit `isError: true` und dem
+Text `Error executing tool <name>: <Meldung>`. Das ist kein Fail dieses Checks
+mehr; ob die Meldung Interna zeigt, prüft `OBS-002`.
+
+**Modus 3 ist Pflicht.** Das Flag ist im Quelltext nicht zu sehen. Ein `pass`
+nur aus Modus 1 ist nicht mehr zulässig. Modus 3 misst zweimal: provozierter
+Fehler mit `isError: true` und Meldung, leere Suche mit `isError: false`. Drei
+neue Pass-Kriterien, vier neue Zeilen unter Common Failures, die Remediation
+wirft statt zurückzugeben und nennt den zentralen Weg über eine
+`MCPServer`-Unterklasse.
+
+Re-Audit: **feuert**, Fall c) bei einem `high`-Check, der `enforced` ist.
+
+### Neu — `tools/probe_error_flag.py`
+
+Startet einen Server über stdio, ruft ein Werkzeug über einen echten
+`ClientSession` auf und vergleicht `isError` mit der Erwartung
+(`--expect error|result`). Exit 0 = pass, 1 = fail, 3 = nicht gemessen (Server
+startet nicht, Werkzeug fehlt, SDK fehlt, Zeitlimit), nach §2.6. Die JSON-Zeile
+auf stdout ist die Evidenz, mit `error_like_keys` für Fehler, die im Ergebnis
+statt am Flag stehen. `tests/test_probe_error_flag.py` fährt einen echten
+Server mit jeder Fehlerform aus der Tabelle in `OBS-001`.
+
+Die Tests haben eine Annahme widerlegt, die in der ersten Fassung stand:
+Eine ungefangene Ausnahme verliert unter SDK 2.0.0 ihre Meldung **nicht**; sie
+kommt genau wie ein `ToolError` an. Das Werkzeug urteilt deshalb nur am Flag
+und führt den SDK-Präfix bloss als Evidenz.
+
+### Neu — SKILL.md §2.8 «Client-Linse»
+
+Was ein Client sieht, der nur das Flag liest, und wo die übrigen Lücken
+desselben Laufs im Katalog liegen: `str`-Rückgaben auf `SDK-002`, fehlendes
+`total`/`truncated` auf `FID-003`/`FID-006`, fehlende Resources auf
+`ARCH-008`, die `params`-Form auf `ARCH-001`/`ARCH-002`, das nicht
+installierbare sdist auf `IDENT-007`. §0.3 nennt das neue Werkzeug.
+
+**Drei Kandidaten für neue Checks, keiner angelegt** — alle drei nach §2.5:
+
+- *Fehlerflag zur Laufzeit:* ist die Korrektur von `OBS-001` (zweite Frage:
+  richtige Sache, falscher Umfang der Verification).
+- *Laufzeitbudget gegen die 5-s-Frist von `mcpfs`:* fragt `ARCH-014` schon,
+  für Server mit Wiederholungspfad; dort steht die Frist jetzt als engster
+  gemessener Wert. Für Server ohne Wiederholung bleibt die Lücke offen, weil
+  die normale Latenz nicht gemessen ist.
+- *`params`-Form:* kein falsches Verhalten, nur ein unbequemes; liegt auf
+  `ARCH-001`/`ARCH-002`.
+
+### Geändert — `ARCH-014`, die engste gemessene Client-Frist
+
+Prosa im Abschnitt «Wie lange»: `mcpfs` bricht nach 5 s ab, das Portfolio
+stand bei 10 bis 120 s. Kein neues Kriterium, das Pass-Kriterium «unter dem
+Timeout des aufrufenden Clients» stand schon da. Re-Audit: feuert nicht.
+
 ## [v3.4.0] — 2026-11-29 — Gelesen ist nicht gelaufen
 
 Der Katalog bleibt bei 120 Checks, ohne neuen Check und ohne neues Werkzeug.
