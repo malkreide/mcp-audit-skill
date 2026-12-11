@@ -691,6 +691,63 @@ class SearchResult(ServerResponse):
 
 Wildcards serverseitig automatisch anhängen ist **kein** Ersatz: Es macht Phrasensuche unmöglich und verschiebt das Problem, statt es zu dokumentieren.
 
+### 3.7 Fehler heben das Flag — Leermengen nicht
+
+3.5 und 3.6 regeln, **was** eine Response sagt. Dieser Punkt regelt, **woran ein Client erkennt**, dass etwas schiefging: am Flag `isError`, nicht am Text. Viele Clients lesen nur das Flag. `mcpfs` etwa hängt MCP-Server als Dateisystem ein und macht aus `isError` den Exit-Code eines Shell-Skripts.
+
+Belegfall aus dem Portfolio (2026-12-10): Alle 42 aktiven Server wurden aus PyPI gestartet und über einen echten Client aufgerufen. Acht meldeten Upstream-Fehler im Text und mit `isError: false`. Für ein Skript war jeder dieser Fehler ein Erfolg. Der Grund war fast immer derselbe: Der Handler gab ein Dict mit `isError`- oder `error`-Schlüssel **zurück**. Unter `MCPServer` (SDK 2.x) ist das ein gewöhnliches Ergebnis; der Schlüssel heisst nur so wie das Flag.
+
+**Die Regel, in zwei Hälften:**
+
+| Situation | Antwort | Flag |
+|---|---|---|
+| Quelle nicht erreichbar oder abgewiesen (3.5), ungültige Eingabe, unbekannte Detail-ID | `raise ToolError("…nächster Schritt…")` | `true` |
+| Suche ohne Treffer (3.6) | Ergebnis mit `returned: 0` und `hint` | `false` |
+| Aggregat, bei dem einzelne Teilquellen ausfallen | Ergebnis mit den Treffern **und** einer Liste der ausgefallenen Teile | `false` |
+
+```python
+from mcp.server.mcpserver.exceptions import ToolError
+
+@mcp.tool()
+async def get_entry(entry_id: str) -> Entry:
+    data = await fetch_entry(entry_id)
+    if data is None:
+        raise ToolError(
+            f"Eintrag {entry_id!r} existiert nicht. IDs liefert `search_entries`."
+        )
+    return Entry.model_validate(data)
+```
+
+Die Meldung aus 3.5 (Ausfall vs. Abweisung, passender nächster Schritt) gehört **in** den `ToolError`, nicht in ein Fehlerfeld des Ergebnismodells. Gemessen auf SDK 2.0.0: `ToolError` und eine ungefangene Ausnahme kommen beide mit `isError: true` und `Error executing tool <name>: <Meldung>` an. Das Werfen ist trotzdem Pflicht, weil nur der eigene Text den nächsten Schritt nennen kann.
+
+Die Gegenrichtung ist derselbe Fehler, nur gespiegelt: Wer eine leere Suche als `ToolError` wirft, sagt dem Modell «kaputt», wo die Quelle nur nichts hatte, und nimmt ihm den `hint` aus 3.6. Ein Aggregat, das wegen einer von fünf Teilquellen insgesamt scheitert, wirft vier gute Antworten weg.
+
+**Messen, nicht lesen.** Ob das Flag ankommt, entscheidet das SDK, nicht der Handler. Code-Review sieht den Unterschied nicht. Zwei Messungen über einen echten Client gehören vor jedes Release, mit dem Werkzeug aus dem `mcp-audit`-Skill (`OBS-001`, Modus 3):
+
+```bash
+# Provozierter Fehler: Flag muss true sein
+python tools/probe_error_flag.py --tool get_entry --args '{"entry_id": "gibts-nicht"}' --expect error -- <startbefehl>
+# Leere Suche: Flag muss false sein
+python tools/probe_error_flag.py --tool search_entries --args '{"query": "zzqx"}' --expect result -- <startbefehl>
+```
+
+Exit 3 heisst «nicht gemessen», nie «bestanden».
+
+**Eselsbrücke:** *Ein Fehler klingelt, eine leere Schublade nicht.*
+
+### 3.8 Client-Tauglichkeit — was ankommt, nicht was zurückgegeben wird
+
+Dieselbe Messung vom 2026-12-10 fand vier weitere Lücken, die im Quelltext harmlos aussehen und erst beim Client auffallen. Keine davon ist ein Fehler im engen Sinn. Jede zwingt den Client aber, zu raten oder Prosa zu parsen.
+
+1. **Typisierte Rückgabe statt `str` oder untypisiertem `dict`.** Gemessen auf SDK 2.0.0: `-> str` kommt als `structuredContent: {"result": "..."}` an, also als ein Feld mit Fliesstext. `-> dict` liefert gar kein `structuredContent`, nur JSON als Text. Erst ein Pydantic-Modell (`-> SearchResult`) ergibt strukturierte Felder und ein `outputSchema`, das der Client vorab kennt. Im Portfolio gaben 18 von 42 Servern `str` zurück. Markdown für Menschen darf zusätzlich existieren (`response_format`), aber nicht anstelle der Struktur.
+2. **Kürzung als Feld, nicht als Prosa.** Jedes Listen-Ergebnis trägt `total` (was die Quelle hätte) und `truncated` (ob gekürzt wurde), zusätzlich zu `returned`. «Es gibt weitere Treffer» im Text sieht ein Skript nicht. 19 Server hatten keines der beiden Felder.
+3. **Statische Kataloge als Resources.** Was sich selten ändert (Code-Listen, Sammlungen, Kantone, Kategorien), gehört zusätzlich als Resource angeboten. Ein Client, der Dateien liest, findet es dort ohne Tool-Aufruf. 21 Server hatten keine.
+4. **Laufzeit unter dem engsten Client-Timeout.** `mcpfs` bricht einen Tool-Aufruf nach **5 s** ab; die Upstream-Timeouts im Portfolio standen bei 10 bis 120 s. Das Gesamtbudget aus 3.1 (Versuche × Timeout + Wartezeiten) gehört unter die Frist des Clients, gegen den man baut, und der Client gehört mit seiner Zahl in den Architektur-Entscheid (2.3). Die normale Latenz der Server ist bisher **nicht gemessen**; wer die 5 s zusagt, misst sie zuerst.
+
+Flache Argumente statt eines einzelnen `params`-Modells erleichtern Clients, die Argumente tippen (33 von 42 Servern erzwangen verschachteltes JSON). Das ist eine Empfehlung, keine Regel: falsch ist daran kein Verhalten, nur eines unbequem.
+
+**Eselsbrücke:** *Nicht das Rezept zählt, sondern die Suppe, die beim Gast ankommt.*
+
 ---
 
 ## Schritt 4: Übergabe an `github-repo`-Skill [Übergabe]
@@ -913,6 +970,8 @@ Dieses Portfolio führt zusätzlich eine Karte in der Notion-Datenbank `aa6b672a
 17. **«Ein offener Bereich hält das Paket aktuell»** — er hält es beweglich, und zwar auch dann, wenn niemand hinsieht. `swiss-energy-mcp` 0.3.3 wurde uninstallierbar, ohne dass sich am Artefakt eine Datei änderte. Ein Release ist ein Versprechen über ein Artefakt; ohne Obergrenze gilt es nur bis zur nächsten fremden Veröffentlichung. Siehe 4.3.
 18. **«Der Tag ist das Release»** — er ist eine Notiz im Git-Graphen. `publish.yml` hört auf `release: types: [published]`, und weder ein Tag noch ein Draft löst das aus. Fünf tote Installationen dieser Kampagne sind genau so entstanden: Das Repo sah ausgeliefert aus, auf PyPI lag nichts. Siehe «Nach dem Release».
 19. **«Ein grüner Probe-Lauf heisst lauffähig»** — er misst die Quelle, nicht das Artefakt. Zwischen beiden liegen Build, Auflösung und Veröffentlichung, und alle drei fallen still aus. Was ausgeliefert wurde, sagt nur ein leeres Venv. Siehe «Nach dem Release».
+20. **«Der Fehler steht doch in der Antwort»**: im Text, nicht am Flag. Ein Dict mit `isError`-Schlüssel ist unter SDK 2.x ein gewöhnliches Ergebnis. Acht Server des Portfolios meldeten so jeden Upstream-Fehler als Erfolg. Fehler werden geworfen (`ToolError`), Leermengen zurückgegeben. Siehe 3.7.
+21. **«`str` reicht, das Modell liest ja Text»**: das Modell schon, der Client nicht. Ohne typisierte Rückgabe, `total`/`truncated` und Resources muss jeder andere Client raten oder Prosa parsen. Siehe 3.8.
 
 ---
 
@@ -957,6 +1016,10 @@ Vor `v0.1.0`-Tag alle folgenden Punkte abhaken:
 - [ ] Graceful-Degradation-Pfad
 - [ ] **Leermenge trägt `hint`**, keine Tool-Description erklärt oder entschuldigt ein leeres Resultat (3.6)
 - [ ] **Query-Syntax** (Lucene/CQL/SQL) samt Matching-Granularität in der Tool-Description, nicht nur im README
+- [ ] **Fehler heben das Flag**: Ausfall, Abweisung, ungültige Eingabe und unbekannte Detail-ID werfen `ToolError`; leere Treffer und Teilausfälle in Aggregaten bleiben Ergebnis (3.7)
+- [ ] **Flag gemessen**: `probe_error_flag.py` mit `--expect error` und `--expect result` über einen echten Client, beide Exit 0 (3.7)
+- [ ] **Typisierte Rückgaben**: kein Tool gibt `str` oder untypisiertes `dict` zurück; Listen tragen `total` und `truncated` (3.8)
+- [ ] Statische Kataloge zusätzlich als Resources; Gesamtbudget unter dem Timeout des Ziel-Clients, Client und Frist im Architektur-Entscheid genannt (3.8)
 
 **Schritt 4 – Repo**
 - [ ] Repo-Description parallel zu anderen Portfolio-Servern

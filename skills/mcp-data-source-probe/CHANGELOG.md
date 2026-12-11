@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Hinzugefügt — 3.7 Fehlerflag und 3.8 Client-Tauglichkeit (mcpfs-Lauf 2026-12-10)
+
+Alle 42 aktiven Server des Portfolios wurden aus PyPI gestartet und über
+einen echten Client gegen die Anforderungen von `mcpfs` gehalten. Acht
+meldeten Upstream-Fehler im Text und mit `isError: false`, weil der Handler
+ein Dict mit `isError`- oder `error`-Schlüssel zurückgab. Der Bau-Skill sagte
+dazu nichts; er regelte in 3.5 und 3.6 nur, was eine Response sagt, nicht,
+woran ein Client den Fehler erkennt.
+
+- **3.7** Ausfall, Abweisung, ungültige Eingabe und unbekannte Detail-ID
+  werfen `ToolError`; leere Treffer und Teilausfälle in Aggregaten bleiben
+  Ergebnis. Messung vor dem Release mit `tools/probe_error_flag.py` aus dem
+  `mcp-audit`-Skill (`OBS-001` Modus 3), beide Richtungen.
+- **3.8** Typisierte Rückgaben statt `str` oder untypisiertem `dict`,
+  `total`/`truncated` als Felder, statische Kataloge als Resources,
+  Gesamtbudget unter dem Timeout des Ziel-Clients (`mcpfs`: 5 s).
+- Anti-Patterns 20 und 21, vier Zeilen in der Qualitätschecklist unter
+  Schritt 3.
+
+Gemessen auf `mcp==2.0.0` mit dem In-Memory-Client: `-> str` kommt als
+`structuredContent: {"result": "..."}` an, `-> dict` ohne
+`structuredContent`, ein Pydantic-Modell mit Feldern; ein zurückgegebenes
+`{"isError": True}` mit Flag `false`, `raise ToolError` mit Flag `true` und
+erhaltener Meldung. Nicht gemessen: SDK 1.x und die normale Latenz der
+Server, weshalb 3.8 die 5 s als Frist des Clients nennt und keine Zusage
+daraus macht.
+
 ### Hinzugefügt — Check 18: die ruff auf dem PATH ist die gepinnte
 
 Check 16 vergleicht den Pin in `.github/workflows/ci.yml` mit der `rev` in
