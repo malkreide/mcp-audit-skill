@@ -66,6 +66,13 @@ WORK_DIR=${WORK_DIR:-$HOME/mcp-audit-runs}
 LOG_DIR=${LOG_DIR:-./portfolio-logs/$(date +%Y-%m-%d)}
 CLAUDE_BIN=${CLAUDE_BIN:-claude}
 TODAY=$(date +%Y-%m-%d)
+# Run directories from tools/audit_init.py are named
+# `YYYY-MM-DDTHHMMSS-<offset>-<server>` — a `T` after the date, not a `-`.
+# A glob of "${TODAY}-*" matched none of them: every finished audit was
+# reported as "no-report", the skip never fired and --sync-back never ran.
+# `[-T]` keeps run directories from before audit_init.py matching too.
+# tests/test_portfolio_changes.py holds this pattern against make_run_id().
+RUN_GLOB="${TODAY}[-T]*"
 
 # Dependency check — claude only required when not in dry-run.
 # yq must be present first so we can detect its flavor; Python yq additionally
@@ -225,7 +232,7 @@ for ((i=0; i<count; i++)); do
   fi
 
   if [[ $FORCE -eq 0 ]]; then
-    existing=$(find "$target/audits" -maxdepth 1 -type d -name "${TODAY}-*" 2>/dev/null | head -1 || true)
+    existing=$(find "$target/audits" -maxdepth 1 -type d -name "$RUN_GLOB" 2>/dev/null | head -1 || true)
     if [[ -n "$existing" && -f "$existing/audit-report.md" ]]; then
       echo "  ⏭  already audited today — $existing/audit-report.md"
       RESULTS_NAME+=("$name"); RESULTS_STATUS+=("skipped"); RESULTS_REPORT+=("$existing/audit-report.md")
@@ -248,7 +255,7 @@ EOF
 
   echo "  → claude -p (log: $log)"
   if "$CLAUDE_BIN" -p "$prompt" > "$log" 2>&1; then
-    report=$(find "$target/audits" -maxdepth 1 -type d -name "${TODAY}-*" 2>/dev/null | sort | tail -1 || true)
+    report=$(find "$target/audits" -maxdepth 1 -type d -name "$RUN_GLOB" 2>/dev/null | sort | tail -1 || true)
     if [[ -n "$report" && -f "$report/audit-report.md" ]]; then
       echo "  ✓ done — $report/audit-report.md"
       RESULTS_NAME+=("$name"); RESULTS_STATUS+=("done"); RESULTS_REPORT+=("$report/audit-report.md")

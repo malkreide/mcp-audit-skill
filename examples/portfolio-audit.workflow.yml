@@ -1,0 +1,263 @@
+# Kontinuierlicher Portfolio-Audit mit Änderungserkennung — VORLAGE.
+#
+# GEHÖRT NICHT IN DIESES REPOSITORY. Kopiere die Datei in ein PRIVATES
+# Ops-Repo, dort nach `.github/workflows/`. Drei Gründe:
+#
+#   * Inventar. `portfolio.yaml` nennt jeden Server, den du betreibst, samt
+#     Profil — in diesem Repo ist sie mit Absicht `.gitignore`d.
+#   * Audit-Trail. Die Artefakte enthalten Roh-Output fremder Repos (interne
+#     Pfade, Konfigurationsauszüge). Siehe README, Abschnitt Sicherheit.
+#   * Blast Radius. Ein Workflow, der Agenten gegen Server fährt, gehört nicht
+#     auf dasselbe Release-Rad wie der Katalog, den er anwendet.
+#
+# WAS ER TUT, pro Lauf:
+#
+#   1. plan   — `tools/portfolio_changes.py plan` bestimmt, welche Server fällig
+#               sind: neu, neuer HEAD, anderer Katalog, Spec-Wechsel (§5e),
+#               anderes Profil, oder Audit älter als MAX_AGE_DAYS. Höchstens
+#               MAX_AUDITS pro Lauf; der Rest steht als `deferred` im Plan und
+#               im nächsten Lauf vorn.
+#   2. audit  — `audit-portfolio.sh` NUR mit den fälligen Servern. Ist keiner
+#               fällig, läuft kein einziger claude-Aufruf.
+#   3. record — übernimmt einen Server erst dann in `audit-state.json`, wenn
+#               ein nicht-leerer Report aus DIESEM Lauf vorliegt; SHA und
+#               Katalog-Hash kommen aus dessen `audit-meta.json`.
+#   4. Zustand committen, optional Notion zurückschreiben, Artefakte hochladen.
+#
+# EINRICHTUNG im Ops-Repo:
+#
+#   Dateien     portfolio.yaml (aus portfolio.example.yaml) — oder
+#               Variable PORTFOLIO_FROM_NOTION=true, dann kommt sie aus dem
+#               Tracker. audit-state.json legt der erste Lauf selbst an.
+#   Variablen   MCP_AUDIT_SKILL_REF  Tag dieses Repos, z.B. v3.5.0. PFLICHT,
+#                                    ohne Default: Ein Lauf gegen `main` kann
+#                                    seinen Massstab zwischen zwei Läufen
+#                                    wechseln, ohne dass es jemand merkt. Der
+#                                    Tag muss tools/portfolio_changes.py
+#                                    enthalten.
+#               PORTFOLIO_FROM_NOTION  optional, "true"
+#   Secrets     ANTHROPIC_API_KEY    für claude -p
+#               NOTION_TOKEN         nur mit PORTFOLIO_FROM_NOTION
+#
+# DEN PIN ZU HEBEN IST EIN KATALOGWECHSEL. Der nächste Plan sieht einen anderen
+# Katalog-Hash und meldet jeden Server als fällig (`catalog`). Mit MAX_AUDITS
+# verteilt sich das über mehrere Läufe, ältestes Audit zuerst.
+
+name: portfolio-audit
+
+on:
+  schedule:
+    - cron: "17 2 * * 1"   # Montag 02:17 UTC
+  workflow_dispatch:
+    inputs:
+      max_audits:
+        description: "Höchstens so viele Server in diesem Lauf (0 = alle fälligen)"
+        default: "8"
+      only:
+        description: "Nur diese Server, leerzeichengetrennt — umgeht die Änderungserkennung"
+        default: ""
+
+# Zwei Läufe gleichzeitig schrieben denselben Zustand.
+concurrency:
+  group: portfolio-audit
+  cancel-in-progress: false
+
+permissions:
+  contents: write   # audit-state.json in DIESES Repo zurückschreiben, sonst nichts
+
+env:
+  SKILL_REF: ${{ vars.MCP_AUDIT_SKILL_REF }}
+  MAX_AGE_DAYS: "90"
+  MAX_AUDITS: ${{ inputs.max_audits || '8' }}
+  WORK_DIR: ${{ github.workspace }}/runs
+  LOG_DIR: ${{ github.workspace }}/portfolio-logs
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest   # yq ist vorinstalliert
+    timeout-minutes: 350
+
+    steps:
+      - name: Ops-Repo auschecken (portfolio.yaml, audit-state.json)
+        uses: actions/checkout@v4
+
+      - name: Katalog-Pin verlangen
+        run: |
+          if [ -z "$SKILL_REF" ]; then
+            echo "::error::Repo-Variable MCP_AUDIT_SKILL_REF fehlt. Ohne Tag misst jeder Lauf gegen einen anderen Katalog."
+            exit 1
+          fi
+
+      - name: Katalog auschecken (${{ env.SKILL_REF }})
+        uses: actions/checkout@v4
+        with:
+          repository: malkreide/mcp-audit-skill
+          ref: ${{ env.SKILL_REF }}
+          path: skill
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Werkzeuge installieren
+        run: |
+          python -m pip install --quiet pyyaml
+          npm install --global --silent @anthropic-ai/claude-code
+
+      - name: Portfolio aus Notion holen
+        if: vars.PORTFOLIO_FROM_NOTION == 'true'
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+        # --all: Der Standardfilter des Pulls nimmt nur Server in Triage/Audit.
+        # Ein kontinuierlicher Lauf braucht das ganze Inventar, sonst fallen
+        # abgeschlossene Audits aus der Änderungserkennung.
+        run: python3 skill/audit-notion-sync.py pull --all --output portfolio.yaml --force
+
+      - name: Plan
+        id: plan
+        env:
+          # Über env statt ${{ }} im Skript: Eingaben werden nie Shell-Code.
+          ONLY: ${{ inputs.only }}
+        run: |
+          echo "since=$(date -u +%Y-%m-%dT%H:%M:%S+00:00)" >> "$GITHUB_OUTPUT"
+          set +e
+          python3 skill/tools/portfolio_changes.py plan \
+            --portfolio portfolio.yaml --state audit-state.json \
+            --catalog-dir skill/checks \
+            --max-age-days "$MAX_AGE_DAYS" --max-audits "$MAX_AUDITS" \
+            --format json > plan.json
+          rc=$?
+          set -e
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          # rc 1 = unerreichbare Server: Die erreichbaren laufen trotzdem,
+          # der Job wird am Ende rot. rc 2 = Bedienfehler: sofort abbrechen.
+          [ "$rc" -le 1 ] || exit "$rc"
+
+          if [ -n "$ONLY" ]; then
+            # shellcheck disable=SC2086  # Worttrennung ist hier gewollt
+            printf '%s\n' $ONLY > due.txt
+          else
+            jq -r '.servers[] | select(.status == "due") | .name' plan.json > due.txt
+          fi
+          echo "count=$(grep -c . due.txt || true)" >> "$GITHUB_OUTPUT"
+
+          {
+            echo "## Plan"
+            jq -r '"\(.total) Server: \(.counts.due) fällig, \(.counts.deferred) zurückgestellt, \(.counts.current) aktuell, \(.counts.unreachable) unerreichbar"' plan.json
+            echo
+            echo "| Server | Zustand | Auslöser |"
+            echo "|---|---|---|"
+            jq -r '.servers[] | "| \(.name) | \(.status) | \(.reasons | join(", ")) |"' plan.json
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Audit (nur fällige Server)
+        # Leere Liste heisst: kein Aufruf. audit-portfolio.sh OHNE Namen
+        # auditierte das ganze Portfolio — genau das, was der Plan verhindert.
+        if: steps.plan.outputs.count != '0'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          MCP_AUDIT_SKILL_PATH: ${{ github.workspace }}/skill
+          CLAUDE_BIN: claude-headless
+          # NOTION_TOKEN steht hier bewusst NICHT: Dieser Schritt fährt einen
+          # Agenten mit Shell-Zugriff über fremde Checkouts. Er bekommt nur
+          # den Schlüssel, ohne den er nicht laufen kann.
+        run: |
+          # `claude -p` kann keine Rückfrage beantworten; ohne Freigaben würde
+          # jeder Bash-Aufruf eines Checks abgelehnt. Die Liste spiegelt
+          # `allowed-tools` aus .claude/commands/audit-mcp.md, dazu die
+          # Werkzeuge der Task-Agenten. Ein Wrapper, weil audit-portfolio.sh
+          # CLAUDE_BIN in Anführungszeichen aufruft — Flags darin brächen.
+          sudo tee /usr/local/bin/claude-headless > /dev/null <<'EOF'
+          #!/bin/sh
+          exec claude --allowedTools \
+            "Bash(git:*)" "Bash(gh:*)" "Bash(grep:*)" "Bash(find:*)" "Bash(curl:*)" \
+            "Bash(ls:*)" "Bash(cat:*)" "Bash(wc:*)" "Bash(head:*)" "Bash(tail:*)" \
+            "Bash(awk:*)" "Bash(sed:*)" "Bash(jq:*)" "Bash(test:*)" \
+            "Bash(python:*)" "Bash(python3:*)" \
+            "Read" "Write" "Edit" "Glob" "Grep" "Task" "WebFetch" \
+            "$@"
+          EOF
+          sudo chmod +x /usr/local/bin/claude-headless
+          (cd skill && ./setup-slash-command.sh)
+
+          mapfile -t due < due.txt
+          skill/audit-portfolio.sh --portfolio portfolio.yaml "${due[@]}"
+
+      - name: Verzeichnen, was tatsächlich auditiert wurde
+        id: record
+        if: always() && steps.plan.outputs.count != '0' && steps.plan.outputs.count != ''
+        run: |
+          mapfile -t due < due.txt
+          set +e
+          python3 skill/tools/portfolio_changes.py record \
+            --portfolio portfolio.yaml --state audit-state.json \
+            --catalog-dir skill/checks --work-dir "$WORK_DIR" \
+            --since "${{ steps.plan.outputs.since }}" \
+            --format json "${due[@]}" > record.json
+          echo "rc=$?" >> "$GITHUB_OUTPUT"
+          {
+            echo "## Ergebnis"
+            echo "| Server | SHA | Findings |"
+            echo "|---|---|---|"
+            jq -r '.recorded[] | "| \(.name) | \(.target_sha[0:12]) | \(.findings) |"' record.json
+            jq -r '.missing[] | "| \(.name) | — | kein Report: \(.why) |"' record.json
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Zustand zurückschreiben
+        if: always() && steps.record.outcome == 'success'
+        run: |
+          git config user.name "portfolio-audit"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add audit-state.json
+          if git diff --cached --quiet; then
+            echo "Nichts verzeichnet — kein Commit."
+            exit 0
+          fi
+          git commit -m "audit-state: $(jq -r '.recorded | map(.name) | join(", ")' record.json)"
+          git push
+
+      - name: Notion zurückschreiben
+        if: always() && steps.record.outcome == 'success' && vars.PORTFOLIO_FROM_NOTION == 'true'
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        # Der Report-Pfad auf dem Runner ist nach dem Lauf weg; der Tracker
+        # bekommt den Link auf diesen Lauf, dessen Artefakt den Report trägt.
+        run: |
+          jq -c '.recorded[]' record.json | while read -r r; do
+            python3 skill/audit-notion-sync.py push "$(jq -r .name <<< "$r")" \
+              --findings "$(jq -r .findings <<< "$r")" \
+              --status "Findings dokumentiert" \
+              --report "$RUN_URL"
+          done
+
+      - name: Artefakte hochladen
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: portfolio-audit-${{ github.run_id }}
+          path: |
+            plan.json
+            record.json
+            portfolio-logs/
+            runs/*/audits/
+          if-no-files-found: ignore
+          retention-days: 90
+
+      - name: Ergebnis prüfen
+        if: always()
+        run: |
+          fail=0
+          if [ "${{ steps.plan.outputs.rc }}" = "1" ]; then
+            echo "::error::Mindestens ein Server war unerreichbar — er ist weder auditiert noch aktuell."
+            fail=1
+          fi
+          if [ "${{ steps.record.outputs.rc }}" = "1" ]; then
+            echo "::error::Mindestens ein fälliger Server hat keinen Report aus diesem Lauf — er bleibt fällig."
+            fail=1
+          fi
+          exit "$fail"

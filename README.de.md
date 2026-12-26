@@ -215,6 +215,19 @@ Der Pull filtert standardmässig auf Server mit `Audit-Status` ∈ {`Triagiert`,
 
 Die DB-ID ist als Default auf `a2736a65-677d-4cf3-9f94-e874f74a1975` (Stadt Zürich Schulamt MCP Audit Tracker) gesetzt; `NOTION_AUDIT_DB_ID` env var überschreibt.
 
+### Kontinuierlicher Portfolio-Audit mit Änderungserkennung (GitHub Actions)
+
+Ein Batch-Lauf auditiert jedes Mal jeden Server — auch die, an denen sich seit dem letzten Audit nichts bewegt hat. Das kostet bei jedem Lauf dasselbe und erzeugt ein neues LLM-Urteil über unveränderten Code, das ohne Grund vom letzten abweichen kann. [`tools/portfolio_changes.py`](tools/portfolio_changes.py) beantwortet vor dem Lauf, *welche* Server ein Audit brauchen, und danach, *welche* tatsächlich eines bekommen haben.
+
+```bash
+python tools/portfolio_changes.py plan --portfolio portfolio.yaml --state audit-state.json
+python tools/portfolio_changes.py record --portfolio portfolio.yaml --state audit-state.json --work-dir ~/mcp-audit-runs --since 2026-12-26T02:17:00+00:00 zh-education-mcp
+```
+
+Fällig ist ein Server, wenn sein Default-Branch einen neuen `HEAD` hat, der Katalog gewechselt hat (§5), seine `mcp_spec_version` gewechselt hat (§5e), ein anderes Profilfeld gewechselt hat oder sein letztes Audit älter ist als `--max-age-days` (Default 90 — `DRIFT-*` und `FID-*` messen die Quelle, und die bewegt sich ohne Commit). `--max-audits` deckelt einen Lauf; was darüber hinaus fällig ist, steht als `deferred` im Plan und beim nächsten Mal vorn, ältestes Audit zuerst. Ein Repo, das `git ls-remote` nicht erreicht, ist `unreachable` und Exit 1 — nie «aktuell». `record` übernimmt einen Server erst in den Zustand, wenn ein nicht-leerer Report aus *diesem* Lauf vorliegt, und nimmt SHA und Katalog-Hash aus dessen `audit-meta.json`: was gemessen wurde, nicht was geplant war.
+
+[`examples/portfolio-audit.workflow.yml`](examples/portfolio-audit.workflow.yml) verdrahtet das zu einem wöchentlichen GitHub-Actions-Lauf: planen, nur die fälligen Server auditieren, verzeichnen, `audit-state.json` committen, optional nach Notion zurückschreiben. Die Datei gehört in ein **privates** Ops-Repo (Inventar und Roh-Output), pinnt den Katalog über die Variable `MCP_AUDIT_SKILL_REF` auf einen Tag und läuft ohne sie nicht, und hält `NOTION_TOKEN` aus dem Schritt heraus, der den Agenten fährt. Die Einrichtung steht im Kopf der Datei.
+
 ### Als hochladbarer Skill (`mcp-audit.skill`)
 
 Für Claude Desktop und claude.ai, wo es kein Repository gibt, in das man klonen könnte. Eine Datei, einmal hochgeladen, in jeder Konversation verfügbar.
@@ -444,6 +457,7 @@ In der Gegenrichtung prüft [`tools/check_quality_chain.py`](./tools/check_quali
 - ✅ Check-Katalog: **120 Checks, alle 12 Kategorien vollständig**
 - ✅ Slash-Command für Claude Code (`/audit-mcp <repo>`)
 - ✅ Portfolio-Batch-Audit (`audit-portfolio.sh` für Multi-Server-Runs)
+- ✅ Änderungserkennung für kontinuierliche Läufe (`tools/portfolio_changes.py`, Workflow-Vorlage unter `examples/`)
 - ✅ Inventar-Gate (`./audit-portfolio.sh --verify-inventory`) — findet Server, die in `portfolio.yaml` fehlen, inklusive verschachtelter
 - ✅ Notion-Sync (`audit-notion-sync.py` für bidirektionale Tracker-Integration)
 - ✅ Vollständige Abdeckung beider Standards-Quellen (Hauptkatalog + Architektur-Anhang)
