@@ -215,6 +215,19 @@ By default the pull filters to servers with `Audit-Status` ∈ {`Triagiert`, `In
 
 The DB ID defaults to `a2736a65-677d-4cf3-9f94-e874f74a1975` (City of Zurich Schulamt MCP Audit Tracker); the `NOTION_AUDIT_DB_ID` environment variable overrides it.
 
+### Continuous portfolio audit with change detection (GitHub Actions)
+
+A batch run audits every server every time — including the ones nothing has touched since their last audit. That costs the same each run and produces a fresh LLM verdict over unchanged code, which can differ from the last one for no reason. [`tools/portfolio_changes.py`](tools/portfolio_changes.py) answers before the run *which* servers need an audit, and after it *which* actually got one.
+
+```bash
+python tools/portfolio_changes.py plan --portfolio portfolio.yaml --state audit-state.json
+python tools/portfolio_changes.py record --portfolio portfolio.yaml --state audit-state.json --work-dir ~/mcp-audit-runs --since 2026-12-26T02:17:00+00:00 zh-education-mcp
+```
+
+A server is due when its default branch has a new `HEAD`, the catalogue changed (§5), its `mcp_spec_version` changed (§5e), another profile field changed, or its last audit is older than `--max-age-days` (default 90 — `DRIFT-*` and `FID-*` measure the source, which moves without a commit). `--max-audits` caps a run; whatever is due beyond the cap is listed as `deferred`, oldest audit first next time. A repository `git ls-remote` cannot reach is `unreachable` and exit 1 — never "current". `record` only takes a server into the state if a non-empty report from *this* run exists, and takes the SHA and catalogue hash from its `audit-meta.json`: what was measured, not what was planned.
+
+[`examples/portfolio-audit.workflow.yml`](examples/portfolio-audit.workflow.yml) wires this into a weekly GitHub Actions run: plan, audit only the due servers, record, commit `audit-state.json`, optionally write back to Notion. It belongs in a **private** ops repository (inventory and raw output), pins the catalogue to a tag via the `MCP_AUDIT_SKILL_REF` variable and refuses to run without it, and keeps `NOTION_TOKEN` out of the step that runs the agent. The header of the file lists the setup.
+
 ### As an uploadable skill (`mcp-audit.skill`)
 
 For Claude Desktop and claude.ai, where there is no repository to clone into. One file, uploaded once, available in every conversation.
@@ -443,6 +456,7 @@ In the other direction, [`tools/check_quality_chain.py`](./tools/check_quality_c
 - ✅ Check catalogue: **120 checks, all 12 categories complete**
 - ✅ Slash command for Claude Code (`/audit-mcp <repo>`)
 - ✅ Portfolio batch audit (`audit-portfolio.sh` for multi-server runs)
+- ✅ Change detection for continuous runs (`tools/portfolio_changes.py`, workflow template under `examples/`)
 - ✅ Inventory gate (`./audit-portfolio.sh --verify-inventory`) — finds servers missing from `portfolio.yaml`, including nested ones
 - ✅ Notion sync (`audit-notion-sync.py` for bidirectional tracker integration)
 - ✅ Full coverage of both standards sources (main catalogue + architecture appendix)

@@ -76,6 +76,28 @@ Prosa im Abschnitt «Wie lange»: `mcpfs` bricht nach 5 s ab, das Portfolio
 stand bei 10 bis 120 s. Kein neues Kriterium, das Pass-Kriterium «unter dem
 Timeout des aufrufenden Clients» stand schon da. Re-Audit: feuert nicht.
 
+### Neu — `tools/portfolio_changes.py`, Änderungserkennung für den Portfolio-Lauf
+
+Ein Portfolio-Lauf fuhr jedes Mal jeden Server, auch die unveränderten. Das
+kostete bei jedem Durchgang dasselbe und erzeugte neue LLM-Urteile über
+denselben Code. `plan` bestimmt die fälligen Server und nennt den Auslöser
+(`new`, `head`, `catalog`, `spec`, `profile`, `age`); `record` übernimmt nach dem
+Lauf nur Server mit einem nicht-leeren Report aus diesem Lauf und liest SHA und
+Katalog-Hash aus `audit-meta.json`. `unreachable` und `deferred` sind eigene
+Zustände und nie «aktuell». Dazu eine Workflow-Vorlage für ein privates
+Ops-Repo: [`examples/portfolio-audit.workflow.yml`](examples/portfolio-audit.workflow.yml).
+
+### Behoben — `audit-portfolio.sh` fand seine eigenen Reports nicht
+
+Das Skript suchte Lauf-Verzeichnisse mit `"${TODAY}-*"`. `tools/audit_init.py`
+legt sie als `YYYY-MM-DDTHHMMSS-<offset>-<server>` an, mit `T` nach dem Datum.
+Der Glob passte auf keines: Jedes fertige Audit galt als `no-report`, das
+Überspringen bereits auditierter Server griff nie, und `--sync-back` lief nie.
+Nachgestellt mit einem Stub statt `claude`: die alte Fassung meldet
+`no audit-report.md found`, die neue `done`. Der Glob ist jetzt
+`"${TODAY}[-T]*"`, und `tests/test_portfolio_changes.py` hält ihn gegen
+`make_run_id()`.
+
 ## [v3.4.0] — 2026-11-29 — Gelesen ist nicht gelaufen
 
 Der Katalog bleibt bei 120 Checks, ohne neuen Check und ohne neues Werkzeug.
