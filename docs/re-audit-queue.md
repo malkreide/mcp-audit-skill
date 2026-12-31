@@ -15,6 +15,8 @@
 | `OBS-001` Fail-Pattern: ungefangene Ausnahme kommt mit Flag an | Das alte Fail-Pattern konnte ein `fail` vergeben, wo heute keines entsteht. Gegenrichtung, macht höchstens ein altes Finding gegenstandslos | **feuert nicht** |
 | `ARCH-014`: 5-s-Frist von `mcpfs` als Prosa | Kein Kriterium geändert | **feuert nicht** |
 | `tools/probe_error_flag.py`, SKILL.md §2.8 | Werkzeug und Doku, kein Check | **feuert nicht** |
+| `ARCH-022`: Doppelmessung durch Kantensuche und Vertauschprobe ersetzt, Kriterien enger | Inhaltlich Fall **c)**: Ein `pass` aus der Doppelmessung belegt nichts. §5 gilt aber nur für `critical` und `high`, `ARCH-022` ist `medium` und `advisory` | **feuert nicht** |
+| `OBS-008`: offene Eingabe statt `</dev/null`, Schattenpaket als negative Kontrolle, `message` als Feldname | Gegenrichtung zu c): Das alte Verfahren meldete zu viel, nicht zu wenig. `medium`, `advisory` | **feuert nicht** |
 
 ### Wen es trifft
 

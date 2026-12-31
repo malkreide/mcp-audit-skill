@@ -43,7 +43,7 @@ Vor dem Muster steht die Frage: **Woran erkenne ich das Gemeinte, wenn die Form 
 
 **Am Kontext, der die Alternativen ausschliesst.** `SDK-006` sucht camelCase-Annotations mit führendem Punkt (`\.readOnlyHint`), weil nur der **Attributzugriff** unter 2.x bricht — dasselbe Wort in einem Dict-Literal ist gültig. Und der Suchpfad ist `src/ tests/` eines Python-Servers statt eines repo-weiten `grep -r`, weil dasselbe Wort in `.ts`-Dateien richtig ist.
 
-**Am Verhalten statt am Text.** Die stärkste Form: nicht lesen, sondern ausführen. `DEP-001` liest nicht die Range, sondern lässt auflösen und schaut, was herauskommt. `ARCH-022` liest nicht den Importgraphen, sondern importiert kalt und warm. `OBS-008` liest nicht den Logging-Aufruf, sondern startet den Server und sieht auf stderr nach. Ein Verhalten hat keine Gestalt, die man verwechseln könnte.
+**Am Verhalten statt am Text.** Die stärkste Form: nicht lesen, sondern ausführen. `DEP-001` liest nicht die Range, sondern lässt auflösen und schaut, was herauskommt. `ARCH-022` glaubt dem grünen Import nicht, sondern vertauscht die Zeilen im Root und importiert erneut. `OBS-008` liest nicht den Logging-Aufruf, sondern startet den Server und sieht auf stderr nach. Ein Verhalten hat keine Gestalt, die man verwechseln könnte.
 
 Lässt sich keine dieser drei Antworten geben, ist der Befund noch nicht scharf genug für einen Check. Dann gehört er hierher — in `docs/` — oder in die Beschreibung eines bestehenden Checks, nicht in ein Muster.
 

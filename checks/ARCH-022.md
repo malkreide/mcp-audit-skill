@@ -36,7 +36,7 @@ Damit läuft der Import im Kreis: Root → `server` → `client` → Root. Dass 
 
 Und das Umsortieren ist genau die Art Änderung, die durch jedes Review geht: Importe nach oben, Zuweisungen nach unten — die Konvention, die fast jeder Formatierer und fast jede Stilfibel nahelegt. Der Zyklus bricht dann sofort und vollständig, mit einem `ImportError`, der auf `client.py` zeigt und nichts über seine Ursache sagt.
 
-`bag-health-mcp` trägt dieselbe Form. Beide sind bestätigt.
+Am 2026-12-26 trug von 42 veröffentlichten Servern noch einer die Form: `seco-labor-mcp`. `i14y-mcp` liest inzwischen aus einem Blattmodul.
 
 ### Die Lösung ist ein eigenes Modul
 
@@ -65,24 +65,21 @@ from ._version import __version__
 
 Das ist auch der Unterschied zu `IDENT-002`. Dessen Kriterium «Versionsblock steht **vor** den Submodul-Importen» beschreibt, wie man mit dem Zyklus lebt. Dieser Check entfernt ihn.
 
-### Die Doppelmessung — und warum sie in den Check gehört
+### Wie man den Zyklus nachweist — und wie nicht
 
-Ein Zyklus ist keine Eigenschaft, die man einem Importfehler ansieht. Ein einzelner Lauf, der scheitert, kann auch ein Artefakt der Reihenfolge sein: falsches Arbeitsverzeichnis, unvollständige Installation, ein `sys.path`, der ein anderes Paket zuerst findet. Und ein einzelner Lauf, der **gelingt**, sagt noch weniger — er hat womöglich nur den günstigen Pfad genommen.
+Der Zyklus braucht zwei Kanten: Ein Submodul liest `__version__` aus dem Root, **und** das Root importiert ein eigenes Submodul. Beide stehen im Quelltext (Modus 1). Ob die Zeilenreihenfolge im Root dabei trägt, zeigt ein Lauf mit vertauschten Zeilen (Modus 2).
 
-Deshalb wird zweimal gemessen, jedes Mal in einem **frischen Interpreter**:
+**Ein Lauf am unveränderten Paket zeigt es nicht, egal wie man ihn anordnet.** Die erste Fassung dieses Checks verlangte eine Doppelmessung: KALT (`import pkg.client`) gegen WARM (`import pkg`, dann `pkg.client`), jeweils im frischen Interpreter. Scheitere KALT und gelinge WARM, sei das ein echter Zyklus. Das ist falsch, weil beide dasselbe tun: Python führt vor `pkg.client` immer zuerst `pkg/__init__.py` aus. Einen kalten Weg am Root vorbei gibt es nicht, auch nicht für ein Konsolen-Skript auf `pkg.server:main`.
 
-| Messung | Was importiert wird | Was sie zeigt |
-|---|---|---|
-| **KALT** | das Submodul zuerst (`import pkg.client`) | Der Root wird erst durch diesen Import initialisiert. Der Rückgriff aus `client` trifft ihn halb fertig — hier schlägt ein echter Zyklus zu |
-| **WARM** | das Root zuerst (`import pkg`, dann `pkg.client`) | Der Root ist vollständig, `__version__` liegt vor. Ein echter Zyklus ist hier **unsichtbar** |
+Gemessen am 2026-12-26:
 
-Erst der Vergleich trägt die Aussage:
+| Messung | Ergebnis |
+|---|---|
+| KALT gegen WARM, alle 287 Submodule von 42 veröffentlichten Servern | 0 Widersprüche beim Import |
+| Negativbeispiel unten mit vertauschten Zeilen, Python 3.11, 3.12, 3.13 | KALT **und** WARM scheitern |
+| `seco-labor-mcp`, Zeilen im Root vertauscht | KALT **und** WARM scheitern |
 
-- **KALT scheitert, WARM gelingt** → echter Zyklus. Das Ergebnis hängt daran, wer zuerst importiert — also an der Aufrufreihenfolge des Konsolen-Skripts, die kein Test festhält.
-- **Beide scheitern** → kein Zyklus, sondern ein kaputter Aufbau. Der Befund liegt woanders (Installation, Pfad, Paketname).
-- **Beide gelingen** → kein Befund aus dieser Messung. Der statische Pfad in Modus 2 kann trotzdem einen Zyklus zeigen, der heute nur nicht getroffen wird.
-
-**Diese Unterscheidung ist der Grund, warum der Check existiert, und ich habe sie zuerst nicht gemacht.** Der `bag-health-mcp`-Befund wurde beim ersten Durchgang als Reihenfolge-Artefakt abgetan — auf Basis eines einzigen warmen Laufs, der erwartungsgemäss grün war. Erst der kalte Lauf im frischen Interpreter zeigte den Zyklus. Ein einzelner Lauf beantwortet diese Frage nicht, egal wie er ausgeht.
+Der alte Auswertungsschlüssel las «beide scheitern» als kaputten Aufbau. Er hätte also genau den Fall verworfen, für den es den Check gibt.
 
 ### Positivbeispiel
 
@@ -95,7 +92,9 @@ src/pkg/
 └── client.py       from ._version import __version__
 ```
 
-KALT und WARM liefern beide dieselbe Version; die Zeilenreihenfolge im Root trägt nichts.
+Die Zeilenreihenfolge im Root trägt nichts: Vertauscht man sie, gelingt der Import weiterhin.
+
+Ebenfalls in Ordnung ist ein Root, das **selbst** das Blatt ist: Es ermittelt die Version und importiert nichts aus dem eigenen Paket. Submodule dürfen dann aus dem Root lesen, denn von dort führt keine Kante zurück. So gebaut waren am 2026-12-26 31 von 42 veröffentlichten Servern.
 
 ### Negativbeispiel
 
@@ -107,95 +106,96 @@ src/pkg/
 └── client.py       from pkg import __version__                  ← zurück ins Root
 ```
 
-KALT scheitert, sobald die beiden Zeilen im Root tauschen:
+Der Import scheitert, sobald die beiden Zeilen im Root tauschen:
 
 ```
 ImportError: cannot import name '__version__' from partially initialized
 module 'pkg' (most likely due to a circular import)
 ```
 
-WARM gelingt weiterhin — deshalb findet ein Test, der irgendwo vorher `import pkg` gemacht hat, diesen Fehler nie.
+Er scheitert auf jedem Weg, auch bei einem blossen `import pkg`. Solange die Zeilen richtig stehen, ist umgekehrt jeder Lauf grün — deshalb findet kein gewöhnlicher Test diese Abhängigkeit, bevor sie bricht.
 
 ## Verification
 
-### Modus 1: runtime_test — die Doppelmessung
-
-Zwei **getrennte** Prozesse. Ein einzelner Interpreter, der beides nacheinander tut, misst die zweite Frage nicht mehr: Nach dem ersten Import steht das Paket in `sys.modules` und jeder weitere Lauf ist warm.
+### Modus 1: code_review — gibt es beide Kanten?
 
 ```bash
-PKG=<pkg>; MOD=client        # das Submodul, das die Version braucht
-
-# KALT — Submodul zuerst, frischer Interpreter
-python -c "import $PKG.$MOD as m; print('KALT ok:', m.__version__ if hasattr(m,'__version__') else 'importiert')"
-echo "kalt_exit=$?"
-
-# WARM — Root zuerst, frischer Interpreter
-python -c "import $PKG; import $PKG.$MOD; print('WARM ok:', $PKG.__version__)"
-echo "warm_exit=$?"
-```
-
-Auswertung nach der Tabelle oben. **Beide Exit-Codes gehören in die Evidenz**, nicht nur der auffällige — ein gemeldetes «KALT scheitert» ohne den warmen Gegenlauf ist genau die Messung, die beim ersten Durchgang zur falschen Einordnung führte.
-
-Zusätzlich der Pfad, den das publizierte Artefakt wirklich nimmt:
-
-```bash
-# Welchen Einstieg deklariert das Paket?
-grep -A 3 "\[project.scripts\]" pyproject.toml
-```
-
-Ein Konsolen-Skript auf `pkg.server:main` importiert `pkg.server` — das ist der **kalte** Pfad. Genau er läuft bei Nutzenden, und genau er wird in Tests fast nie genommen.
-
-### Modus 2: code_review — führt ein Pfad zurück ins Root?
-
-```bash
-# Submodule, die aus dem eigenen Paket-Root lesen
-grep -rnE "from (\.|<pkg>) import .*__version__|from <pkg> import" src/<pkg>/ \
+# Kante 1: Submodule, die die Version aus dem eigenen Paket-Root lesen
+grep -rnE --include='*.py' "from (\.+|<pkg>) import .*__version__" src/<pkg>/ \
   | grep -v "^src/<pkg>/__init__.py"
 
-# Und importiert das Root seinerseits Submodule?
-grep -nE "^from \.|^import \." src/<pkg>/__init__.py
+# Kante 2: Importiert das Root eigene Submodule?
+grep -nE "^(from (\.|<pkg>[. ])|import <pkg>\.)" src/<pkg>/__init__.py
 ```
 
-Treffer in **beiden** Aufrufen heisst: Es gibt einen Zyklus, unabhängig davon, ob er heute zuschlägt.
+| Kante 1 | Kante 2 | Bedeutung |
+|---|---|---|
+| Treffer | Treffer ausser dem Versionsmodul | **Befund.** Zyklus, unabhängig davon, ob er heute zuschlägt. Weiter mit Modus 2 |
+| Treffer | kein Treffer, oder nur das Versionsmodul | Kein Zyklus: Das Root ist selbst ein Blatt |
+| kein Treffer | beliebig | Kein Versionszyklus |
+
+Die Treffer von Kante 1 lesen, nicht nur zählen. Ein mehrzeiliger Import in Klammern (`from . import (`) fällt durch das Muster; dafür `grep -rnE -A8 "from (\.+|<pkg>) import \(" src/<pkg>/`.
+
+Gibt es ein eigenes Versionsmodul, muss es ein Blatt sein:
 
 ```bash
-# Gibt es ein Blatt-Modul für die Version?
 ls src/<pkg>/_version.py 2>/dev/null && grep -nE "^from|^import" src/<pkg>/_version.py
 ```
 
-`_version.py` darf ausschliesslich aus der Standardbibliothek importieren. Ein `from .settings import ...` darin baut den Zyklus an derselben Stelle neu auf.
+`_version.py` darf nichts aus dem eigenen Paket importieren. Ein `from .settings import ...` darin baut den Zyklus an derselben Stelle neu auf.
 
-### Modus 3: config_check — hält ein Test den kalten Pfad fest?
+### Modus 2: runtime_test — trägt die Zeilenreihenfolge?
+
+Nur nötig, wenn Modus 1 beide Kanten findet. Gemessen wird an einer Kopie, das Repo bleibt unberührt.
 
 ```bash
-grep -rn "import <pkg>\." tests/ | head
+PKG=<pkg>; K=$(mktemp -d); cp -r "src/$PKG" "$K/"
+
+# Kontrolle: die unveränderte Kopie muss sich importieren lassen
+PYTHONPATH="$K" python -c "import $PKG; print($PKG.__file__)"
+echo "unveraendert_exit=$?"      # 0, und der Pfad liegt in $K
+
+# Jetzt in $K/$PKG/__init__.py die eigenen Importe (from .server import …)
+# ÜBER die Zuweisung von __version__ setzen. Dann erneut:
+PYTHONPATH="$K" python -c "import $PKG; print($PKG.__file__)"
+echo "vertauscht_exit=$?"
 ```
 
-Ein Test, der das Submodul in einem **eigenen** Prozess importiert (`subprocess`), hält die Eigenschaft fest. Ein Test innerhalb der laufenden Suite tut das nicht: `conftest.py`, ein Fixture oder ein früherer Testfall hat das Root längst importiert, und ab da ist jeder Import warm.
+- **unverändert 0, vertauscht ungleich 0**, mit `cannot import name '__version__' from partially initialized module` (Python 3.13 formuliert es teils anders) — die Reihenfolge trägt. Befund bestätigt.
+- **beide 0** — die Reihenfolge trägt nicht; Modus 1 noch einmal lesen.
+- **unverändert ungleich 0** — der Aufbau ist kaputt, nichts gemessen. Dasselbe gilt, wenn der Pfad nicht in `$K` liegt: Dann lief das installierte Paket.
+
+**Beide Exit-Codes gehören in die Evidenz.** Im Portfolio trennt die Probe sauber: Von den sechs Servern, deren Root mehr als das Versionsmodul importiert, scheiterte nur `seco-labor-mcp`, der einzige mit beiden Kanten.
+
+### Modus 3: config_check — hält ein Test die Struktur fest?
+
+```bash
+grep -rnE "_version|__version__" tests/ | head
+```
+
+Ein Test, der das Paket nur importiert, hält diese Eigenschaft nicht fest: Er ist grün, solange die Zeilen richtig stehen. Festgehalten ist sie, wenn ein Test eine der beiden Kanten verbietet, etwa indem er in den Submodulen nach dem Import aus dem Root sucht.
 
 ## Pass Criteria
 
-- [ ] Die Version steht in einem eigenen Modul (`_version.py` o. ä.), das **nichts** aus dem eigenen Paket importiert
-- [ ] Kein Submodul liest `__version__` aus dem Paket-Root
-- [ ] Das Paket-Root liest die Version ebenfalls aus diesem Modul, statt sie selbst zu ermitteln
+- [ ] Die Versionsquelle ist ein **Blatt**: ein eigenes Modul (`_version.py` o. ä.) oder ein Root, das **nichts** aus dem eigenen Paket importiert
+- [ ] Importiert das Root eigene Submodule (über das Versionsmodul hinaus), liest **kein** Submodul `__version__` aus dem Root
+- [ ] Gibt es ein eigenes Versionsmodul, liest auch das Root die Version von dort, statt sie selbst zu ermitteln
 - [ ] Die Korrektheit hängt **nicht** an der Reihenfolge der Zeilen in `__init__.py`
-- [ ] KALT (Submodul zuerst) und WARM (Root zuerst) wurden in je **frischen** Interpretern gemessen, und **beide** Ergebnisse stehen in der Evidenz
-- [ ] Der Pfad des deklarierten Konsolen-Skripts wurde bestimmt und mitgemessen — er ist der kalte
-- [ ] Ein einzelner Lauf wurde **nicht** als Beleg für «kein Zyklus» gewertet
-- [ ] Sofern ein Test die Eigenschaft hält: Er importiert in einem eigenen Prozess, nicht innerhalb der laufenden Suite
+- [ ] Beide Kanten aus Modus 1 wurden gesucht, und **beide** Ergebnisse stehen in der Evidenz
+- [ ] Bei zwei Treffern wurde die Reihenfolge an einer Kopie vertauscht, mit Exit-Code vor **und** nach dem Tausch
+- [ ] Ein grüner Import des unveränderten Pakets wurde **nicht** als Beleg für «kein Zyklus» gewertet
 
 ## Common Failures
 
 | Anti-Pattern | Risiko |
 |---|---|
-| Submodul liest `__version__` aus dem Paket-Root | Zyklus. Hält nur, solange der Versionsblock oben steht |
+| Submodul liest `__version__` aus einem Root, das Submodule importiert | Zyklus. Hält nur, solange der Versionsblock oben steht |
 | Korrektheit ruht auf der Zeilenreihenfolge in `__init__.py` | Die erste Import-Sortierung bricht den Server — eine Änderung, die jedes Review passiert |
-| Nur WARM gemessen | Der Zyklus ist im warmen Lauf unsichtbar; das Ergebnis ist erwartungsgemäss grün und sagt nichts |
-| Nur KALT gemessen | Nicht von einem kaputten Aufbau zu unterscheiden — der Befund wird zu Recht angezweifelt und dann verworfen |
-| Beide Messungen im selben Interpreter | Der zweite Lauf ist per Konstruktion warm; gemessen wird einmal dasselbe |
-| Einzelner Lauf als Beleg gewertet | Genau die Fehleinschätzung, die diesen Check verzögert hat |
+| Grüner Import als Beleg gewertet | Bei richtiger Reihenfolge ist jeder Import grün, mit und ohne Zyklus |
+| KALT gegen WARM gemessen | Python lädt das Root in beiden Fällen zuerst; die Messung kann den Unterschied nicht zeigen |
+| «Beide scheitern» als kaputter Aufbau abgelegt | So sieht der ausgelöste Zyklus aus. Die Kontrolle ist die unveränderte Kopie, nicht ein zweiter Importweg |
+| Rückgriff auf ein Root ohne eigene Importe als Zyklus gemeldet | Fehlalarm: Es fehlt die zweite Kante |
 | `_version.py` importiert wieder aus dem Paket | Der Zyklus ist verschoben, nicht entfernt |
-| Konsolen-Skript-Pfad nie gemessen | Der Pfad, den Nutzende nehmen, ist der, den Tests auslassen |
 
 ## Remediation
 
@@ -223,17 +223,18 @@ Ein Test, der das Submodul in einem **eigenen** Prozess importiert (`subprocess`
 + from ._version import __version__
 ```
 
-Danach die Doppelmessung erneut, in frischen Interpretern — und diesmal muss KALT ebenso gelingen wie WARM. Ein Fix, der nur warm belegt ist, ist nicht belegt.
+Danach Modus 2 erneut — und diesmal muss der Import auch mit vertauschten Zeilen gelingen. Ein Fix, der nur mit der alten Reihenfolge belegt ist, ist nicht belegt.
 
 ## Effort
 
-S — Eine neue Datei und zwei geänderte Importzeilen. Die Zeit geht in die Doppelmessung und darin, den Pfad des Konsolen-Skripts tatsächlich zu bestimmen statt anzunehmen.
+S — Eine neue Datei und zwei geänderte Importzeilen. Die Zeit geht in die Vertauschprobe.
 
 ## References
 
 - Portfolio-Fundstück `i14y-mcp` — `client` → Root → `server` → `client`; hielt allein durch die Zeilenreihenfolge im Root
-- Portfolio-Fundstück `bag-health-mcp` — dieselbe Form; bestätigt, KALT und WARM in je frischen Interpretern gemessen
+- Portfolio-Fundstück `bag-health-mcp` — am 2026-08-03 als dieselbe Form geführt. In keiner der sechs PyPI-Versionen importiert das Root ein Submodul. Gemessen ist dort ein anderer Zyklus, zwischen `server`, `_tools` und `_health_indicators`, der die Version nicht berührt
+- Portfolio-Durchgang 2026-12-26, 42 veröffentlichte Server: beide Kanten nur bei `seco-labor-mcp`; die Messung hinter dem Ersatz der Doppelmessung
 - `IDENT-002` — woher die Version kommt (Metadaten statt Literal); dessen Kriterium «Versionsblock vor den Submodul-Importen» lebt mit dem Zyklus, dieser Check entfernt ihn
 - `IDENT-001` — der User-Agent, für den das Submodul die Version überhaupt braucht
-- `IDENT-007` — startet das publizierte Artefakt? Ein Zyklus schlägt genau dort zu, auf dem kalten Pfad des Konsolen-Skripts
-- `OPS-005` — ein einzelner grüner Lauf ist keine Messung dieser Eigenschaft
+- `IDENT-007` — startet das publizierte Artefakt? Ein ausgelöster Zyklus bricht genau dort, beim Start des Konsolen-Skripts
+- `OPS-005` — ein grüner Import ist keine Messung dieser Eigenschaft

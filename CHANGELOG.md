@@ -98,6 +98,40 @@ Nachgestellt mit einem Stub statt `claude`: die alte Fassung meldet
 `"${TODAY}[-T]*"`, und `tests/test_portfolio_changes.py` hält ihn gegen
 `make_run_id()`.
 
+### Behoben — `ARCH-022`, die Doppelmessung konnte den Zyklus nicht zeigen
+
+Der Portfolio-Durchgang vom 2026-12-26 (42 Server aus PyPI, dazu ihre 285
+Versionen) sollte klären, wie oft KALT und WARM einander widersprechen. Antwort:
+nie, bei 287 Submodulen. Python führt vor `pkg.client` immer zuerst
+`pkg/__init__.py` aus, beide Läufe tun also dasselbe. Beim ausgelösten Zyklus
+scheitern beide, und genau das las der Check als «kaputter Aufbau».
+
+- **Neues Verfahren:** zwei Kanten im Quelltext (Submodul liest aus dem Root,
+  Root importiert Submodule), dann an einer Kopie die Zeilen vertauschen.
+  Gemessen an den sechs Servern, deren Root eigene Module importiert: Nur
+  `seco-labor-mcp`, der einzige mit beiden Kanten, bricht.
+- **Kriterien enger:** Ein Root, das nichts aus dem eigenen Paket importiert,
+  ist selbst ein Blatt. Die alte Fassung traf 31 Server ohne Zyklus.
+- **Fundstück berichtigt:** `bag-health-mcp` trägt die Form in keiner seiner
+  PyPI-Versionen.
+
+### Behoben — `OBS-008`, Exit-Code und negative Kontrolle
+
+Die offene Frage aus v2.1.0 ist beantwortet: Die Exakt-Regel erzeugt **keine**
+Fehlalarme (21 Server mit JSON-Marker, 133 Versionen). Falsch war das Verfahren
+darum herum:
+
+- `</dev/null` mit erwartetem `exit=124` hätte 42 von 42 Servern als beendet
+  gemeldet. Modus 1 hält die Eingabe jetzt offen; damit laufen alle 42 weiter.
+- `--gibt-es-nicht` liess stderr bei 11 der 13 stummen Server leer. Die negative
+  Kontrolle ist jetzt ein Schattenpaket und löst bei 42 von 42 aus.
+- Gestartet wird das Konsolen-Skript; `python -m <pkg>` scheitert bei 30 von 42.
+- `message` gilt neben `event` und `msg` als Meldungsfeld.
+
+Beide Checks bleiben `advisory`. Bei `OBS-008` steht noch keiner der 28 Marker
+im README, bei `ARCH-022` ist das neue Verfahren in keinem Audit gelaufen.
+Re-Audit: feuert nicht, beide sind `medium`.
+
 ## [v3.4.0] — 2026-11-29 — Gelesen ist nicht gelaufen
 
 Der Katalog bleibt bei 120 Checks, ohne neuen Check und ohne neues Werkzeug.
