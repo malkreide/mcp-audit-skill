@@ -212,19 +212,18 @@ class TestRealCatalogUnchanged:
         # says why: of 42 published servers, 15 emit nothing at all within six
         # seconds on a closed stdin. Enforced on merge day would fail more than
         # a third of the portfolio for a property none of them was ever asked
-        # to have — the exact shape §2.3 exists to prevent. Advisory until a
-        # run shows the marker rules are cut correctly, in particular whether
-        # the exact-match rule on the `event` field produces false failures on
-        # servers that do log a marker.
+        # to have — the exact shape §2.3 exists to prevent. The run of
+        # 2026-12-26 answered the open question: the exact-match rule produced
+        # no false failure on 21 servers with a JSON marker. It stays advisory
+        # because none of the 28 markers is documented in a README and 14 of 42
+        # servers have none; leaves once a run shows the markers documented.
         #
         # ARCH-022 (unreleased) likewise, for the opposite reason: it is narrow,
-        # not broad. Two servers are confirmed (`i14y-mcp`, `bag-health-mcp`),
-        # and the finding was first dismissed as an import-order artefact — the
-        # cold/warm double measurement is what settled it. A check whose method
-        # of proof has been run twice, on two servers, has not yet earned the
-        # right to block; advisory until a portfolio run says how often the
-        # shape occurs and how often the double measurement disagrees with a
-        # single run.
+        # not broad. The run of 2026-12-26 found the shape on one of 42 servers
+        # (`seco-labor-mcp`) and showed that the cold/warm double measurement
+        # could never detect it: Python runs the package root first either way.
+        # The method was replaced by two static edges plus a line-swap probe;
+        # advisory until the new method has been through an audit.
         # FID-007 (unreleased) likewise, and here the numbers are stark: of 43
         # portfolio repos exactly one knows that a count column can hold a
         # non-number (`zh-education-mcp`, after the incident). Enforced at
